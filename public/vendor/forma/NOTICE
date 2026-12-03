@@ -1,0 +1,30 @@
+Forma 0.4.2
+Copyright (C) wrong-nebula
+
+This directory contains the unmodified Forma WebAssembly module
+(forma.wasm) from the npm package forma-3d@0.4.2.
+
+Forma is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your
+option) any later version.
+
+Forma is distributed WITHOUT ANY WARRANTY; without even the implied
+warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See
+the GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this module. It is the file named LICENSE in this directory.
+
+Corresponding source for this exact release:
+https://github.com/wrong-nebula/forma
+(package forma-3d version 0.4.2)
+
+The module was not modified. The browser loader in
+src/lib/connector/forma-engine.mjs is a modified version of
+forma-3d's lib/index.mjs: the node:fs loader was replaced so the same
+unmodified wasm can run in the browser. That loader is also under
+GPL-3.0-or-later.
+
+Connector meshes exported by Mil Circ Printer are data produced by
+running the program. They are not the Forma program itself.

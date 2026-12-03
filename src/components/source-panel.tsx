@@ -1,0 +1,161 @@
+import { Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import JSZip from "jszip";
+import { couponSources, formaSources } from "@/lib/connector/geometry.mjs";
+import { downloadBlob } from "@/lib/connector/stl";
+import type { ConnectorJob } from "@/lib/connector/build-client";
+
+interface FormaScript {
+  id: string;
+  label: string;
+  filename: string;
+  code: string;
+}
+
+const KNOB = /^[A-Za-z_][A-Za-z0-9_]* = -?\d/;
+
+function SourceBody({ code }: { code: string }) {
+  return (
+    <pre className="src" tabIndex={0}>
+      {code.split("\n").map((line, i) => (
+        <div key={i} className={KNOB.test(line) ? "src-line src-knob" : "src-line"}>
+          {line || " "}
+        </div>
+      ))}
+    </pre>
+  );
+}
+
+export function SourcePanel({
+  primary,
+  mate,
+  showMate,
+}: {
+  primary: ConnectorJob;
+  mate: ConnectorJob;
+  showMate: boolean;
+}) {
+  const groups = useMemo(() => {
+    const next = [{ id: "yours", label: "This half", parts: formaSources(primary) as FormaScript[] }];
+    if (showMate) next.push({ id: "mate", label: "Mating half", parts: formaSources(mate) as FormaScript[] });
+    next.push({
+      id: "coupon",
+      label: "Thread coupon",
+      parts: couponSources({ size: primary.size, clearance: primary.clearance, pn: primary.pn }) as FormaScript[],
+    });
+    return next;
+  }, [primary, mate, showMate]);
+
+  const [groupId, setGroupId] = useState("yours");
+  const [partId, setPartId] = useState("shell");
+  const [copied, setCopied] = useState(false);
+
+  const group = groups.find((g) => g.id === groupId) ?? groups[0];
+  const part = group.parts.find((p) => p.id === partId) ?? group.parts[0];
+  const knobs = part.code
+    .split("\n")
+    .filter((line) => KNOB.test(line))
+    .map((line) => line.split(" = ")[0]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1600);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  async function copyScript() {
+    const text = part.code;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = text;
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+    }
+    setCopied(true);
+  }
+
+  function downloadOne() {
+    downloadBlob(part.filename, new Blob([part.code], { type: "text/plain" }));
+  }
+
+  async function downloadAll() {
+    const zip = new JSZip();
+    for (const g of groups) {
+      for (const src of g.parts) zip.file(src.filename, src.code);
+    }
+    const blob = await zip.generateAsync({ type: "blob" });
+    downloadBlob(`${primary.pn}-forma.zip`, blob);
+  }
+
+  return (
+    <section className="source-panel">
+      <div className="source-head">
+        <div>
+          <h2>Forma pipeline</h2>
+          <p className="fine">
+            Each solid is one script. Highlighted lines are the parameters. Change those, leave the rest, and paste
+            the script into Forma, or download it next to the STL. Contact coordinates and key angles stay as
+            published data. The <Link to="/drawings">drawing sheet</Link> for each solid comes from that same compile.
+          </p>
+        </div>
+        <button type="button" onClick={downloadAll}>
+          Download all scripts
+        </button>
+      </div>
+
+      <div className="seg" role="tablist" aria-label="Which connector">
+        {groups.map((g) => (
+          <button
+            key={g.id}
+            type="button"
+            role="tab"
+            aria-selected={g.id === group.id}
+            className={g.id === group.id ? "on" : ""}
+            onClick={() => {
+              setGroupId(g.id);
+              setPartId(g.parts[0]?.id ?? "shell");
+              setCopied(false);
+            }}
+          >
+            {g.label}
+          </button>
+        ))}
+      </div>
+      <div className="seg" role="tablist" aria-label="Which solid">
+        {group.parts.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            role="tab"
+            aria-selected={p.id === part.id}
+            className={p.id === part.id ? "on" : ""}
+            onClick={() => {
+              setPartId(p.id);
+              setCopied(false);
+            }}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+
+      <p className="src-meta">
+        <span className="src-file">{part.filename}</span>
+        <span>{knobs.length ? `Knobs: ${knobs.join(", ")}` : "No knobs"}</span>
+      </p>
+      <SourceBody code={part.code} />
+      <div className="export-row">
+        <button type="button" className="primary" onClick={copyScript}>
+          {copied ? "Copied" : "Copy script"}
+        </button>
+        <button type="button" onClick={downloadOne}>
+          Download .forma
+        </button>
+      </div>
+    </section>
+  );
+}
