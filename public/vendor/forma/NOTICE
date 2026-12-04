@@ -1,8 +1,8 @@
-Forma 0.4.2
+Forma 0.4.5
 Copyright (C) wrong-nebula
 
 This directory contains the unmodified Forma WebAssembly module
-(forma.wasm) from the npm package forma-3d@0.4.2.
+(forma.wasm) from the npm package forma-3d@0.4.5.
 
 Forma is free software: you can redistribute it and/or modify it under
 the terms of the GNU General Public License as published by the Free
@@ -18,7 +18,7 @@ along with this module. It is the file named LICENSE in this directory.
 
 Corresponding source for this exact release:
 https://github.com/wrong-nebula/forma
-(package forma-3d version 0.4.2)
+(package forma-3d version 0.4.5)
 
 The module was not modified. The browser loader in
 src/lib/connector/forma-engine.mjs is a modified version of

@@ -1,5 +1,5 @@
 // @ts-nocheck
-// Modified version of forma-3d lib/index.mjs (forma-3d 0.4.2).
+// Modified version of forma-3d lib/index.mjs (forma-3d 0.4.5).
 // Copyright (C) wrong-nebula. Modified 2026-12-02: load the unmodified
 // wasm in the browser without node:fs. Changes are this loader only.
 //

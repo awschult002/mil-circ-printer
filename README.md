@@ -29,6 +29,6 @@ Drawing sheets are Forma's front, right, top, and isometric export of the same c
 
 Mil Circ Printer is released under the GNU GPL v3 or later, because it ships a modified Forma loader.
 
-The kernel in `public/vendor/forma/forma.wasm` is the unmodified Forma 0.4.2 module from [forma-3d](https://github.com/wrong-nebula/forma) (GPL-3.0-or-later). `src/lib/connector/forma-engine.mjs` is a modified browser loader for that module and is under the same license. See `public/vendor/forma/LICENSE` and `public/vendor/forma/NOTICE`.
+The kernel in `public/vendor/forma/forma.wasm` is the unmodified Forma 0.4.5 module from [forma-3d](https://github.com/wrong-nebula/forma) (GPL-3.0-or-later). `src/lib/connector/forma-engine.mjs` is a modified browser loader for that module and is under the same license. See `public/vendor/forma/LICENSE` and `public/vendor/forma/NOTICE`.
 
 Meshes and sheets you export are data produced by running the program. They are not the Forma program.
