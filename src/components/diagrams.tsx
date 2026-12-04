@@ -130,7 +130,7 @@ export function FlangeFace() {
   const spec = shellSpec(17);
   return (
     <Plate
-      label={`Size 17 flange is ${spec.flange} mm across. Holes are ${spec.holeX} by ${spec.holeY} mm, not on a square diagonal.`}
+      label={`Size 17 flange is ${spec.flange} mm across. Holes sit on a ${spec.holeSpacingFront} mm square; slotted holes run in along the diagonals to ${spec.holeSpacingRear} mm.`}
       viewBox="0 0 220 220"
     >
       <rect x="28" y="28" width="164" height="164" className="fig-body" />
