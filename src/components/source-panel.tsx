@@ -14,11 +14,25 @@ interface FormaScript {
 
 const KNOB = /^[A-Za-z_][A-Za-z0-9_]* = -?\d/;
 
+/** Line numbers of the numeric parameters: the lines between "# @params" and "# @end". */
+function knobLines(code: string): Set<number> {
+  const lines = code.split("\n");
+  const knobs = new Set<number>();
+  let inParams = false;
+  lines.forEach((line, i) => {
+    if (line.startsWith("# @params")) inParams = true;
+    else if (line.startsWith("# @end")) inParams = false;
+    else if (inParams && KNOB.test(line)) knobs.add(i);
+  });
+  return knobs;
+}
+
 function SourceBody({ code }: { code: string }) {
+  const knobs = knobLines(code);
   return (
     <pre className="src" tabIndex={0}>
       {code.split("\n").map((line, i) => (
-        <div key={i} className={KNOB.test(line) ? "src-line src-knob" : "src-line"}>
+        <div key={i} className={knobs.has(i) ? "src-line src-knob" : "src-line"}>
           {line || " "}
         </div>
       ))}
@@ -52,10 +66,8 @@ export function SourcePanel({
 
   const group = groups.find((g) => g.id === groupId) ?? groups[0];
   const part = group.parts.find((p) => p.id === partId) ?? group.parts[0];
-  const knobs = part.code
-    .split("\n")
-    .filter((line) => KNOB.test(line))
-    .map((line) => line.split(" = ")[0]);
+  const lines = part.code.split("\n");
+  const knobs = [...knobLines(part.code)].map((i) => lines[i].split(" = ")[0]);
 
   useEffect(() => {
     if (!copied) return;
