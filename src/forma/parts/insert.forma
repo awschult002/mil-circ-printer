@@ -1,0 +1,32 @@
+# Contact insert: a disk with a cavity for each contact (MIL-STD-1560 positions, looking at
+# the mating face) and, for a printed pin insert, short pins standing out of the face.
+# The app groups contacts by size; an empty list leaves that size out. A contact gets a
+# cavity or a printed pin, never both: a pin stands on solid insert.
+
+# @params  (the app writes these for each arrangement; values below are a 17-26 pin insert)
+clearance = 0.18     # print clearance, mm
+insert_dia = 23.24   # disk diameter, a fit in the shell bore
+thickness = 3.6
+face_z = -8.5        # insert face in the shell frame
+hole_extra = 0.32    # cavity over the contact diameter: 0.32 pin, 0.55 socket
+pin_len = 1.35       # printed pin length out of the face
+cavities_22d = []
+cavities_20 = [(0, 0, 0)]
+cavities_16 = []
+cavities_12 = []
+cavities_10 = []
+cavities_8 = []
+pins_22d = []
+pins_20 = []
+pins_16 = []
+pins_12 = []
+pins_10 = []
+pins_8 = []
+# @end
+
+def cavity(contact_dia) = cyl((contact_dia + hole_extra + clearance * 0.45) / 2, thickness + 1, segs=20, z0=face_z - thickness - 0.5)
+def printed_pin(contact_dia) = cyl((contact_dia - 0.22 - clearance * 0.35) / 2, pin_len + 0.2, segs=12, z0=face_z - 0.2)
+
+_disk = cyl(insert_dia / 2 - clearance, thickness, segs=96, z0=face_z - thickness)
+_holes = _disk | cut(cavity(0.76), at=cavities_22d) | cut(cavity(1.02), at=cavities_20) | cut(cavity(1.63), at=cavities_16) | cut(cavity(2.39), at=cavities_12) | cut(cavity(3.25), at=cavities_10) | cut(cavity(4.5), at=cavities_8)
+insert = _holes | add(printed_pin(0.76), at=pins_22d) | add(printed_pin(1.02), at=pins_20) | add(printed_pin(1.63), at=pins_16) | add(printed_pin(2.39), at=pins_12) | add(printed_pin(3.25), at=pins_10) | add(printed_pin(4.5), at=pins_8)

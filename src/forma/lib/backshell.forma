@@ -1,0 +1,12 @@
+# Shared pieces of the backshells. Each backshell is built with its coupling face at Z = 0,
+# running toward -Z, and the app moves it onto the shell's accessory thread.
+
+# The coupling ring: an internal M x 1.0 thread from the front face back `thread_len`,
+# a plain bore behind it, and grip flutes outside.
+def coupling_ring(od, ring_len, thread_len, acc_major, bore_r, flutes) = cyl(od / 2, ring_len, segs=96, z0=0 - ring_len) | cut(metric_female_cutter(acc_major, 1, thread_len + 0.5, 0 - thread_len)) | cut(cyl(bore_r, ring_len + 1, segs=64, z0=0 - ring_len - 0.5)) | cut(box(1.05, 1.7, ring_len * 0.62, at=(od / 2 - 0.15, 0, 0 - ring_len * 0.55)) | radial(flutes, axis=z))
+
+# Two saddle bars that close on the cable, running along -Z from z_top for `length`,
+# and two screws through both bars. Built around the Z axis.
+def saddle_bar(cable, width, thick, z_top, length, side) = box(width, thick, length, at=(0, side * (cable / 2 + thick / 2), z_top - length / 2))
+def clamp_screw(cable, thick, x, z) = cyl(1.25, cable + 2 * thick, segs=16, axis=y, at=(x, 0, z)) | add(cyl(2.15, 2.1, segs=6, axis=y, at=(x, cable / 2 + thick + 0.7, z)))
+def saddle_clamp(cable, width, thick, z_top, length) = saddle_bar(cable, width, thick, z_top, length, 1) | add(saddle_bar(cable, width, thick, z_top, length, -1)) | add(clamp_screw(cable, thick, cable / 2 + 2.4, z_top - length + 5)) | add(clamp_screw(cable, thick, 0 - cable / 2 - 2.4, z_top - length + 5))

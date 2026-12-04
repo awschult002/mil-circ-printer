@@ -1,0 +1,45 @@
+# Elbow backshell, 45 or 90 degrees. The coupling ring threads onto the accessory thread,
+# then a bent tube turns the cable toward +Y and a saddle clamp holds it.
+
+# @params  (the app writes these for each shell size; values below are size 17)
+clearance = 0.18     # print clearance, mm; opens the thread
+acc_major = 25       # accessory thread M x 1.0
+coupling_od = 35.7   # coupling ring OD
+cable = 12           # cable diameter the saddles close on
+bend = 90            # degrees, 45 or 90
+mount_z = -23.8      # where the coupling face sits on the shell
+# @end
+
+_ring_len = 10
+_bore_r = larger(cable / 2 + 0.8, acc_major / 2 - 2.2)
+_pass_r = _bore_r - 0.5       # cable passage through the bend
+_tube_r = _pass_r + 2.2
+_collar_r = _tube_r + 0.4     # neck and outlet collars; larger than the bend so no surfaces coincide
+_neck_len = 4
+_bend_r = _tube_r + 6
+_saddle_t = 4.2
+_saddle_w = larger(cable + 18, 2 * _collar_r + 4)
+_arm_len = larger(16, cable + 12)
+_z_joint = 0 - _ring_len - _neck_len
+_bend = pi * bend / 180
+_end_y = _bend_r * (1 - cos(_bend))
+_end_z = _z_joint - _bend_r * sin(_bend)
+
+# The bend: the tube center runs down -Z from the neck and curves toward +Y.
+def bend_path(r, z_joint, a_start, a_end) = [(0, r * (1 - cos(a_start + (a_end - a_start) * i / 32)), z_joint - r * sin(a_start + (a_end - a_start) * i / 32)) for i in range(33)]
+
+_ring = coupling_ring(coupling_od, _ring_len, 8, acc_major + 2 * clearance, _bore_r, 22)
+_neck = cyl(_collar_r, _neck_len + 1, segs=96, z0=_z_joint - 0.5)
+_elbow = tube(bend_path(_bend_r, _z_joint, 0, _bend), r=_tube_r)
+
+# Outlet collar and clamp, built along -Z from the origin, then turned and moved to the
+# bend's end.
+_outlet = cyl(_collar_r, 5.6, segs=96, z0=0 - 5) | add(saddle_clamp(cable, _saddle_w, _saddle_t, 0 - 4, _arm_len)) | rot(bend, 0, 0) | move(0, _end_y, _end_z)
+
+# Bores: the neck and outlet bores are 0.2 wider than the bend bore, which runs a little
+# past both ends of the bend inside them.
+_neck_bore = cyl(_pass_r + 0.2, _neck_len + 1.1, segs=64, z0=_z_joint - 0.6)
+_bend_bore = tube(bend_path(_bend_r, _z_joint, 0, _bend + 0.1), r=_pass_r)
+_outlet_bore = cyl(_pass_r + 0.2, _arm_len + 6, segs=64, z0=0 - _arm_len - 5.4) | rot(bend, 0, 0) | move(0, _end_y, _end_z)
+
+backshell = _ring | add(_neck) | add(_elbow) | add(_outlet) | cut(_neck_bore) | cut(_bend_bore) | cut(_outlet_bore) | move(0, 0, mount_z)
