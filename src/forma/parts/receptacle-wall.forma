@@ -1,0 +1,67 @@
+# Wall mount receptacle, D38999/20 style.
+# Z = 0 is the mating face. The shell runs toward -Z: coupling thread, square flange,
+# rear body, accessory thread.
+
+# @params  (the app writes these for each shell size; values below are size 17)
+clearance = 0.18           # print clearance, mm; opens bores, keyways and holes, shrinks threads
+thread_major = 30.1117     # coupling thread, 2A major diameter, max
+thread_pitch_dia = 29.2481 # 2A pitch diameter, max
+thread_minor = 27.8257     # 2A minor diameter, min
+pitch = 2.54               # 0.1P
+lead = 7.62                # 0.3L, three starts
+thread_len = 11            # full thread, at least 10.87
+bore_dia = 23.72           # receptacle bore H
+keyway_dia = 25.87         # keyway root diameter J
+main_keyway_w = 3.25       # master keyway width
+minor_keyway_w = 1.65      # minor keyway width
+key_a = 80                 # minor keyway angles, degrees counter-clockwise from the master
+key_b = 142
+key_c = 196
+key_d = 293
+keyway_depth = 8.5         # deeper than the plug keys
+face_to_flange = 20.205    # mating face to flange front face (H)
+flange_t = 2.3             # flange thickness (G)
+flange_sq = 33.3           # square flange (B)
+hole_outer = 26.97         # hole spacing C, front or rear panel mount
+hole_inner = 24.61         # hole spacing D; equal to hole_outer for round holes
+hole_w = 3.25              # hole width (E)
+acc_major = 25             # accessory thread M x 1.0
+acc_len = 7.2
+overall_len = 31           # at most 31.5
+insert_depth = 8.5         # insert face below the mating face
+insert_t = 3.6             # insert thickness
+# @end
+
+_r_root = thread_minor / 2 - clearance
+_r_pitch = thread_pitch_dia / 2 - clearance
+_r_crest = thread_major / 2 - clearance
+_r_bore = bore_dia / 2 + clearance
+_r_keyway = keyway_dia / 2 + clearance
+_r_rear = acc_major / 2 + 0.5
+_r_exit = smaller(acc_major / 2 - 1.5, bore_dia / 2 - 0.6)
+_flange_top = 0 - face_to_flange
+_flange_bottom = _flange_top - flange_t
+_rear_end = 0 - overall_len
+
+# Body: coupling thread from the mating face back to the flange, then the rear body.
+_front = triple_external(_r_root, _r_pitch, _r_crest, pitch, lead, 0 - 0.3 - thread_len, 0 - 0.3)
+# 0.1 under the thread core so the two cylinders never share a surface.
+_front_core = cyl(_r_root - 0.1, face_to_flange + 0.1, segs=96, z0=_flange_top - 0.1)
+_flange = box(flange_sq, flange_sq, flange_t, z0=_flange_bottom)
+_rear = cyl(_r_rear, _flange_bottom - _rear_end - acc_len + 0.2, segs=96, z0=_rear_end + acc_len - 0.1)
+_acc = metric_male(acc_major - 2 * clearance, 1, acc_len, _rear_end)
+_body = _front | add(_front_core) | add(_flange) | add(_rear) | add(_acc)
+
+# Mounting holes: slots on the diagonals from spacing D out to spacing C.
+_slot_len = (hole_outer - hole_inner) / sqrt(2)
+_slot_r = (hole_outer + hole_inner) / 4 * sqrt(2)
+_holes = slot(_slot_len, hole_w + 2 * clearance, flange_t + 2) | move(_slot_r, 0, (_flange_top + _flange_bottom) / 2) | rot(0, 0, 45) | radial(4, axis=z)
+
+# Bores: the plug nose and insert go in from the front; wires leave through the rear.
+_bore = cyl(_r_bore, insert_depth + insert_t + 0.5, segs=96, z0=0 - insert_depth - insert_t)
+_exit = cyl(_r_exit, overall_len, segs=64, z0=_rear_end - 0.5)
+
+# Keyways in the bore wall. Receptacle angles run counter-clockwise on the mating face.
+_ways = key_block(main_keyway_w + clearance, _r_bore - 0.3, _r_keyway, 0 - keyway_depth, 0.5, 0) | add(key_block(minor_keyway_w + clearance, _r_bore - 0.3, _r_keyway, 0 - keyway_depth, 0.5, key_a)) | add(key_block(minor_keyway_w + clearance, _r_bore - 0.3, _r_keyway, 0 - keyway_depth, 0.5, key_b)) | add(key_block(minor_keyway_w + clearance, _r_bore - 0.3, _r_keyway, 0 - keyway_depth, 0.5, key_c)) | add(key_block(minor_keyway_w + clearance, _r_bore - 0.3, _r_keyway, 0 - keyway_depth, 0.5, key_d))
+
+shell = _body | cut(_holes) | cut(_bore) | cut(_exit) | cut(_ways)

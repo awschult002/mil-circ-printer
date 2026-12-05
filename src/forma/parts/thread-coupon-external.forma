@@ -1,0 +1,18 @@
+# External thread coupon: one lead of the receptacle coupling thread.
+# Print it with the internal coupon to try the fit before printing a shell.
+
+# @params  (the app writes these for each shell size; values below are size 17)
+clearance = 0.18           # print clearance, mm; shrinks this external thread
+thread_major = 30.1117     # 2A major diameter, max
+thread_pitch_dia = 29.2481 # 2A pitch diameter, max
+thread_minor = 27.8257     # 2A minor diameter, min
+pitch = 2.54               # 0.1P
+lead = 7.62                # 0.3L, three starts
+length = 8.72              # one lead plus 1.1
+# @end
+
+_r_root = thread_minor / 2 - clearance
+_r_pitch = thread_pitch_dia / 2 - clearance
+_r_crest = thread_major / 2 - clearance
+
+coupon = triple_external(_r_root, _r_pitch, _r_crest, pitch, lead, 0, length)

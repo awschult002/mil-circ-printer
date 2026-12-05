@@ -1,0 +1,40 @@
+# Coupling nut for the plug. The internal three-start thread runs from the plug shoulder
+# forward over the receptacle thread. A rear lip pulls the plug shoulder when tightened.
+# Same frame as the plug shell: Z = 0 is the plug shoulder face.
+
+# @params  (the app writes these for each shell size; values below are size 17)
+clearance = 0.18           # print clearance, mm; opens the thread and the lip
+outer_dia = 35.71          # coupling nut OD (DD max)
+thread_minor = 28.636      # 2B minor diameter, min
+thread_pitch_dia = 29.2989 # 2B pitch diameter, min
+thread_major = 30.2641     # 2B major diameter, min
+pitch = 2.54
+lead = 7.62
+nut_front = 12.5           # front face; the mated nut covers at most 12.95 of the receptacle
+lip_len = 1.9              # rear lip thickness
+nose_dia = 23.495          # plug nose W, sets the plug barrel
+acc_major = 25             # plug accessory thread, sets the plug barrel
+grip_count = 18            # flutes around the outside
+mate_phase = 60            # turns the thread so it meshes with the receptacle when mated
+# @end
+
+_r_outer = outer_dia / 2
+_r_minor = thread_minor / 2 + clearance
+_r_pitch = thread_pitch_dia / 2 + clearance
+_r_major = thread_major / 2 + clearance
+_barrel_r = plug_barrel_r(nose_dia, acc_major)
+_shoulder_r = plug_shoulder_r(nose_dia, acc_major, thread_minor, clearance)
+_back = 0 - 1.6 - lip_len
+_len = nut_front - _back
+
+_lip_bore = cyl(_barrel_r + clearance, lip_len + 1, segs=96, z0=_back - 0.5)
+_shoulder_room = cyl(_shoulder_r + clearance, 1.7, segs=96, z0=0 - 1.6)
+# The mated plug is turned half a turn about Y, which moves a three-start thread by
+# 180 degrees, or 60 past a start. mate_phase puts the grooves back on the receptacle teeth.
+_grooves = triple_internal_grooves(_r_minor, _r_pitch, _r_major, pitch, lead, 0, nut_front + 1.5) | rot(0, 0, mate_phase)
+_grip = box(1.15, 2.6, _len * 0.7, at=(_r_outer - 0.2, 0, _back + _len / 2)) | radial(grip_count, axis=z)
+
+# The ring is closed at the back so the lip is part of it; the bores open it up again.
+_solid = cyl(_r_outer, _len, segs=96, z0=_back)
+_thread_bore = cyl(_r_minor, nut_front + 0.5, segs=96, z0=0)
+nut = _solid | cut(_lip_bore) | cut(_shoulder_room) | cut(_thread_bore) | cut(_grooves) | cut(_grip)

@@ -1,0 +1,45 @@
+# Plug shell, D38999/26 style. Z = 0 is the shoulder the receptacle face stops on.
+# The keyed nose runs toward +Z into the receptacle; the body and accessory thread run
+# toward -Z. The coupling nut is a separate part.
+
+# @params  (the app writes these for each shell size; values below are size 17)
+clearance = 0.18      # print clearance, mm; shrinks the nose, keys and thread
+nose_dia = 23.495     # plug nose W
+nose_bore = 22.3      # plug nose bore U
+key_dia = 25.515      # diameter over the keys V
+main_key_w = 2.49     # master key width
+minor_key_w = 1.27    # minor key width
+key_a = 80            # minor key angles, degrees clockwise from the master
+key_b = 142
+key_c = 196
+key_d = 293
+nose_len = 8          # keys are at least 7.24 long
+nut_minor = 28.636    # coupling nut thread minor diameter (2B min), sizes the shoulder
+barrel_len = 6        # shoulder back to the accessory thread
+acc_major = 25        # accessory thread M x 1.0
+acc_len = 7.2
+insert_t = 3.6
+# @end
+
+_r_nose = nose_dia / 2 - clearance
+_r_key = key_dia / 2 - clearance
+_r_barrel = plug_barrel_r(nose_dia, acc_major)
+_r_shoulder = plug_shoulder_r(nose_dia, acc_major, nut_minor, clearance)
+_r_insert = nose_bore / 2
+_r_exit = smaller(acc_major / 2 - 1.5, nose_bore / 2 - 0.6)
+_rear_end = 0 - barrel_len - acc_len
+_insert_bottom = nose_len - 0.5 - insert_t
+
+_nose = cyl(_r_nose, nose_len + 0.2, segs=96, z0=0 - 0.2)
+_shoulder = cyl(_r_shoulder, 1.5, segs=96, z0=0 - 1.5)
+_barrel = cyl(_r_barrel, barrel_len - 0.5, segs=96, z0=0 - barrel_len)
+_acc = metric_male(acc_major - 2 * clearance, 1, acc_len + 0.1, _rear_end)
+_body = _nose | add(_shoulder) | add(_barrel) | add(_acc)
+
+# Keys on the nose. Plug angles run clockwise on the mating face, so the turn is negative.
+_keys = key_block(main_key_w - clearance, _r_nose - 0.2, _r_key, 0.2, nose_len - 0.3, 0) | add(key_block(minor_key_w - clearance, _r_nose - 0.2, _r_key, 0.2, nose_len - 0.3, 0 - key_a)) | add(key_block(minor_key_w - clearance, _r_nose - 0.2, _r_key, 0.2, nose_len - 0.3, 0 - key_b)) | add(key_block(minor_key_w - clearance, _r_nose - 0.2, _r_key, 0.2, nose_len - 0.3, 0 - key_c)) | add(key_block(minor_key_w - clearance, _r_nose - 0.2, _r_key, 0.2, nose_len - 0.3, 0 - key_d))
+
+_pocket = cyl(_r_insert, insert_t + 1, segs=96, z0=_insert_bottom)
+_exit = cyl(_r_exit, nose_len - _rear_end, segs=64, z0=_rear_end - 0.5)
+
+shell = _body | add(_keys) | cut(_pocket) | cut(_exit)
