@@ -166,7 +166,15 @@ export default defineConfig(({ command, isPreview }) => ({
     // PWA head + ?install=1 tutorial page; runs before Start/Nitro.
     grokPwaPlugin(),
     tailwindcss(),
-    tanstackStart(),
+    // Prerender the app's pages so the production output has static HTML
+    // (index.html per route) and can be served by a static host. crawlLinks is
+    // off because the crawler would follow the /vendor/forma/LICENSE link and fail.
+    tanstackStart({
+      prerender: { enabled: true, crawlLinks: false },
+      pages: ["/", "/drawings", "/guide", "/guide/shells", "/guide/inserts", "/guide/backshells"].map(
+        (path) => ({ path }),
+      ),
+    }),
     ...(command === "build" || isPreview
       ? [
           nitro({
