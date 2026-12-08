@@ -1,4 +1,4 @@
-// Evaluates every part script at every shell size with `forma-3d eval --strict --critique`
+// Evaluates every part script at every shell size with `sculta eval --strict --critique`
 // and fails unless each part is one watertight, manifold solid.
 // Usage: node scripts/check-forma.mjs [--wide] [size ...]
 // By default every part is checked at the default print fit (clearance 0.18, cable 12).
@@ -8,10 +8,10 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir, availableParallelism } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { couponSources, formaSources, listArrangements } from "../src/lib/connector/geometry.mjs";
+import { couponSources, scultaSources, listArrangements } from "../src/lib/connector/geometry.mjs";
 
 const run = promisify(execFile);
-const FORMA = join(import.meta.dirname, "../node_modules/sculta-3d/bin/sculta.mjs");
+const SCULTA = join(import.meta.dirname, "../node_modules/sculta-3d/bin/sculta.mjs");
 const args = process.argv.slice(2);
 const WIDE = args.includes("--wide");
 const sizeArgs = args.filter((a) => a !== "--wide");
@@ -46,7 +46,7 @@ function jobsFor(size) {
     const tag = fit.clearance === 0.18 && fit.cableDiameter === 12 ? "" : ` [clearance ${fit.clearance}, cable ${fit.cableDiameter}]`;
     for (const build of BUILDS) {
       const opt = { size, arrangementId: arrangement.id, keying: "N", printedPins: true, pn: "check", ...build, ...fit };
-      for (const src of formaSources(opt)) {
+      for (const src of scultaSources(opt)) {
         // Skip a variant that produces the same script as one already queued.
         if (seen.has(src.code)) continue;
         seen.add(src.code);
@@ -63,10 +63,10 @@ function jobsFor(size) {
 }
 
 async function check(dir, [name, code]) {
-  const file = join(dir, `${name.replace(/[^a-z0-9]+/gi, "-")}.forma`);
+  const file = join(dir, `${name.replace(/[^a-z0-9]+/gi, "-")}.sculta`);
   writeFileSync(file, code);
   try {
-    const { stdout } = await run(process.execPath, [FORMA, "eval", "--strict", "--critique", "--json", file], { maxBuffer: 1 << 26 });
+    const { stdout } = await run(process.execPath, [SCULTA, "eval", "--strict", "--critique", "--json", file], { maxBuffer: 1 << 26 });
     const result = JSON.parse(stdout);
     const parts = Object.values(result.parts);
     const part = parts[parts.length - 1];
@@ -78,7 +78,7 @@ async function check(dir, [name, code]) {
   }
 }
 
-const dir = mkdtempSync(join(tmpdir(), "forma-check-"));
+const dir = mkdtempSync(join(tmpdir(), "sculta-check-"));
 const jobs = SIZES.flatMap(jobsFor);
 const results = [];
 const workers = Array.from({ length: Math.max(1, availableParallelism() - 1) }, async () => {

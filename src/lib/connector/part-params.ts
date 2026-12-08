@@ -1,11 +1,11 @@
 // Parameter values for each part script, from the size tables in spec.ts.
-// The scripts in src/forma/parts hold all the geometry. This file only decides the numbers
+// The scripts in src/sculta/parts hold all the geometry. This file only decides the numbers
 // that go in each script's @params block, and fills them in.
 
 import inserts from "../../data/inserts.json" with { type: "json" };
 import { shellSpec, keyAngles, KEY_WIDTHS, JAM_FACE_TO_NUT, PIN_DIA } from "./spec.ts";
 import type { KeyLetter, ShellSize, ShellSpec } from "./spec.ts";
-import { formaLibrary, formaParts } from "../../forma/sources.ts";
+import { scultaLibrary, scultaParts } from "../../sculta/sources.ts";
 
 /** The build choices the parameters depend on (a subset of BuildOptions). */
 export interface PartOptions {
@@ -229,7 +229,7 @@ export function insertParams(opt: PartOptions): Params {
   const cavities: Record<string, Points> = Object.fromEntries(CONTACT_GROUPS.map((g) => [g, []]));
   for (const ct of arr.contacts) {
     if (!(ct.size in cavities))
-      throw new Error(`Contact size ${ct.size} has no cavity in insert.forma`);
+      throw new Error(`Contact size ${ct.size} has no cavity in insert.sculta`);
     const x = mirror ? -ct.x : ct.x;
     const reach = Math.hypot(x, ct.y) + PIN_DIA[ct.size] / 2 + 0.5;
     if (reach > insertDia / 2 - c)
@@ -297,11 +297,11 @@ function num(v: number): string {
   return Object.is(r, -0) ? "0" : String(r);
 }
 
-function formaValue(v: number | Points): string {
+function scultaValue(v: number | Points): string {
   if (typeof v === "number") return num(v);
   if (Array.isArray(v))
     return `[${v.map(([x, y, z = 0]) => `(${num(x)}, ${num(y)}, ${num(z)})`).join(", ")}]`;
-  throw new Error(`Cannot write ${typeof v} as a Forma parameter`);
+  throw new Error(`Cannot write ${typeof v} as a Sculta parameter`);
 }
 
 /**
@@ -319,7 +319,7 @@ export function fillParams(script: string, values: Params, label = "script"): st
     if (!m || !(m[1] in values)) continue;
     unused.delete(m[1]);
     const comment = m[4] ?? "";
-    lines[i] = `${m[1]}${m[2]}${formaValue(values[m[1]])}${comment}`;
+    lines[i] = `${m[1]}${m[2]}${scultaValue(values[m[1]])}${comment}`;
   }
   if (unused.size) throw new Error(`${label} has no parameter named ${[...unused].join(", ")}`);
   return lines.join("\n");
@@ -327,7 +327,7 @@ export function fillParams(script: string, values: Params, label = "script"): st
 
 /** A complete, runnable script: the shared library, then the part with its values. */
 export function partScript(partName: string, values: Params): string {
-  const script = formaParts[partName];
-  if (script === undefined) throw new Error(`No Forma script for ${partName}`);
-  return `${formaLibrary}\n\n# ---- parts/${partName}.forma ----\n${fillParams(script, values, `${partName}.forma`)}\n`;
+  const script = scultaParts[partName];
+  if (script === undefined) throw new Error(`No Sculta script for ${partName}`);
+  return `${scultaLibrary}\n\n# ---- parts/${partName}.sculta ----\n${fillParams(script, values, `${partName}.sculta`)}\n`;
 }

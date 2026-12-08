@@ -40,19 +40,19 @@ export function buildConnector(opt: BuildOptions, signal?: AbortSignal): Promise
   spec: import("./spec").ShellSpec;
   parts: MeshPart[];
 }>;
-export interface FormaSource {
+export interface ScultaSource {
   id: string;
   label: string;
   filename: string;
   code: string;
 }
 
-export function formaSources(opt: BuildOptions): FormaSource[];
+export function scultaSources(opt: BuildOptions): ScultaSource[];
 export function couponSources(opt: {
   size: number;
   clearance: number;
   pn: string;
-}): FormaSource[];
+}): ScultaSource[];
 export function buildCoupon(opt: {
   size: number;
   clearance: number;

@@ -8,7 +8,7 @@ import {
   type ConnectorJob,
   type DrawingSheet,
 } from "@/lib/connector/build-client";
-import { couponSources, formaSources } from "@/lib/connector/geometry.mjs";
+import { couponSources, scultaSources } from "@/lib/connector/geometry.mjs";
 import { downloadBlob } from "@/lib/connector/stl";
 import { useBench, type ShellStyle } from "@/lib/connector/store";
 import { partNumber } from "@/lib/connector/spec";
@@ -70,7 +70,7 @@ function DrawingsPage() {
   }, [bench, half, matePn, mateStyle, pn]);
 
   const planned = useMemo<Planned[]>(() => {
-    const parts = formaSources(opt) as Planned[];
+    const parts = scultaSources(opt) as Planned[];
     const coupons = couponSources({ size: opt.size, clearance: opt.clearance, pn: opt.pn }) as Planned[];
     return [...parts, ...coupons];
   }, [opt]);

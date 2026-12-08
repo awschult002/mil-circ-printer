@@ -3,7 +3,7 @@
 // This file is free software under the same license so it can be combined
 // with Sculta. No warranty. See /vendor/sculta/LICENSE and /vendor/sculta/NOTICE.
 //
-// The geometry lives in one parametric Forma script per part, in src/forma/parts.
+// The geometry lives in one parametric Sculta script per part, in src/sculta/parts.
 // part-params.ts turns the size tables into each script's parameters; this file
 // picks the parts for a build, runs them and hands back meshes and drawings.
 
@@ -132,7 +132,7 @@ const BACKSHELL_LABEL = {
 
 /**
  * The parts of one connector half, in build order. `id` is the part name the script
- * ends with and the role the viewer uses; `script` is the file in src/forma/parts.
+ * ends with and the role the viewer uses; `script` is the file in src/sculta/parts.
  */
 /**
  * @param {BuildOptions} opt
@@ -194,7 +194,7 @@ function couponParts(opt) {
  * @param {PartPlan} part
  */
 function toSource(opt, part) {
-  return { id: part.id, label: part.label, filename: `${opt.pn}-${part.file}.forma`, code: partScript(part.script, part.params) };
+  return { id: part.id, label: part.label, filename: `${opt.pn}-${part.file}.sculta`, code: partScript(part.script, part.params) };
 }
 
 /** @param {number} size */
@@ -215,7 +215,7 @@ export function arrangement(id) {
 }
 
 /** @param {BuildOptions} opt */
-export function formaSources(opt) {
+export function scultaSources(opt) {
   return connectorParts(opt).map((part) => toSource(opt, part));
 }
 

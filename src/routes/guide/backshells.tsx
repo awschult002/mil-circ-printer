@@ -65,7 +65,7 @@ function BackshellsPage() {
       </p>
       <p className="fine">
         The explode slider on the bench pulls these solids apart in that order. The zip of a connector contains an STL
-        and the Forma script for each one.
+        and the Sculta script for each one.
       </p>
     </article>
   );
