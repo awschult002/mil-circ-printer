@@ -2,7 +2,7 @@
 
 Form-and-fit models of MIL-DTL-38999 Series III circular connectors. Pick a shell (plug D38999/26, wall /20, jam /24), size 9–25, a MIL-STD-1560 insert, keying, and a backshell. The page compiles each solid in the browser and exports STL, the Forma script, and a four-view drawing sheet.
 
-These are print models for form and fit. They are not QPL parts, and they are not catalog drawings.
+These are print models for form and fit. They are not QPL parts, and they are not catalog drawings. They are not certified, and they are not a substitute for qualified MIL-DTL-38999 hardware.
 
 ## Run
 
@@ -11,9 +11,23 @@ npm install
 npm run dev
 ```
 
-The dev server listens on port 8080. `npm run build` is the production build.
+The dev server listens on port 8080. Use Node 22 or newer (developed on Node 24).
 
-Compilation stays in the browser. The page loads `/vendor/forma/forma.wasm` and evaluates the Forma script locally. Changing a dimension does not send the script anywhere.
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Dev server on port 8080. |
+| `npm run build` | Production build. Writes `.vercel/output/`, with the static site in `.vercel/output/static/`. |
+| `npm run preview` | Serves the production build locally. |
+| `npm run typecheck` | `tsc --noEmit`. |
+| `npm run lint` | ESLint. |
+| `npm test` | Node test runner over `scripts/` and `src/`. |
+| `npm run check:forma` | Builds every part script with Forma `--strict --critique` at every shell size and at several print-fit settings. Fails unless each part is one watertight solid. |
+
+## Production output
+
+`npm run build` prerenders the six pages (`/`, `/drawings`, `/guide`, `/guide/shells`, `/guide/inserts`, `/guide/backshells`) into `index.html` files under `.vercel/output/static/`, next to the JS, CSS and `vendor/forma/forma.wasm`. Asset and WASM paths are root-absolute (`/assets/...`, `/vendor/forma/forma.wasm`), so it has to be served from a domain root, not a sub-path. The WASM is loaded with `fetch` and `WebAssembly.instantiate`, so it does not need the `application/wasm` MIME type. Compilation stays in the browser. The page loads `/vendor/forma/forma.wasm` and evaluates the Forma script locally. Changing a dimension does not send the script anywhere.
 
 ## What is modeled
 
@@ -36,6 +50,26 @@ Every part is one parametric Forma script in `src/forma/parts`. A shell size is 
 - All parts of one half share a frame: Z = 0 is the mating plane and +Z points out of the mating face. The viewer turns the mating half about Y to mate it.
 
 Size tables cite their sources at the top of `spec.ts`: MIL-DTL-38999K (Figs. 3 and 6) and the Glenair D38999/20, /24 and /26 sheets.
+
+### Add a shell size
+
+1. Add the size to `SHELL_SIZES` in `src/lib/connector/spec.ts` and fill in every per-size table there (thread limits, bore, keyways, flange, jam nut, accessory thread, clamp envelope). Cite the source.
+2. Add the insert arrangements for that size to `src/data/inserts.json`.
+3. Run `npm run check:forma <size>`.
+
+### Add a part
+
+1. Add `src/forma/parts/<part>.forma` with a `# @params` … `# @end` block. Shared helpers live in `src/forma/lib/`.
+2. Add a `<part>Params(opt)` function in `src/lib/connector/part-params.ts` that returns a value for each declared parameter.
+3. Register the part in `connectorParts` (or `couponParts`) in `src/lib/connector/geometry.mjs`, with its `id`, label, download file name and script name.
+4. Add it to the build list in `scripts/check-forma.mjs` if no existing build uses it, then run `npm run check:forma`.
+
+## Known limits
+
+- Some axial lengths are chosen for printing and are not taken from the standard: plug nose length, receptacle insert depth, jam flange thickness. They are marked in `part-params.ts`.
+- Insert 25-37 has contacts H and C at the same position in `src/data/inserts.json`. This is unverified.
+- The M x 1 accessory threads are not clocked. The anti-rotation teeth are not modeled.
+- At some print-clearance settings the jam-nut receptacle fails to compile, and some elbows and the size-23 coupling nut get tiny detached fragments. These are known and not fixed yet.
 
 ## License
 

@@ -210,7 +210,7 @@ function DrawingsPage() {
 
       <footer className="legal">
         <p>
-          Drawing export is Forma 0.4.2, copyright wrong-nebula. Unmodified WASM.{" "}
+          Drawing export is Forma 0.4.5, copyright wrong-nebula. Unmodified WASM.{" "}
           <a href="/vendor/forma/LICENSE">GNU GPL v3 or later</a>. No warranty.{" "}
           <a href="https://github.com/wrong-nebula/forma">Corresponding source</a>.
         </p>

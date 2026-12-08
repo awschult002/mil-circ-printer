@@ -439,7 +439,7 @@ function Home() {
       <SourcePanel primary={primaryOpt} mate={mateOpt} showMate={bench.showMate} />
       <footer className="legal">
         <p>
-          Geometry kernel: Forma 0.4.2, copyright wrong-nebula. Unmodified. Licensed under the{" "}
+          Geometry kernel: Forma 0.4.5, copyright wrong-nebula. Unmodified. Licensed under the{" "}
           <a href="/vendor/forma/LICENSE">GNU GPL v3 or later</a>. No warranty.{" "}
           <a href="https://github.com/wrong-nebula/forma">Corresponding source</a>
           {" · "}
