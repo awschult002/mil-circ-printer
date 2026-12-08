@@ -69,7 +69,9 @@ function parseStl(buf) {
       const x = dv.getFloat32(base + k * 12, true);
       const y = dv.getFloat32(base + k * 12 + 4, true);
       const z = dv.getFloat32(base + k * 12 + 8, true);
-      const key = `${Math.round(x * 1000)},${Math.round(y * 1000)},${Math.round(z * 1000)}`;
+      // Weld only vertices that are bit-identical. Rounding to 0.001 mm merged distinct
+      // vertices and turned closed solids into non-manifold meshes.
+      const key = `${x},${y},${z}`;
       let idx = map.get(key);
       if (idx === undefined) {
         idx = verts.length / 3;
