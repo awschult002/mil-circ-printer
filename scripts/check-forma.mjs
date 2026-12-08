@@ -11,7 +11,7 @@ import { promisify } from "node:util";
 import { couponSources, formaSources, listArrangements } from "../src/lib/connector/geometry.mjs";
 
 const run = promisify(execFile);
-const FORMA = join(import.meta.dirname, "../node_modules/forma-3d/bin/forma.mjs");
+const FORMA = join(import.meta.dirname, "../node_modules/sculta-3d/bin/sculta.mjs");
 const args = process.argv.slice(2);
 const WIDE = args.includes("--wide");
 const sizeArgs = args.filter((a) => a !== "--wide");

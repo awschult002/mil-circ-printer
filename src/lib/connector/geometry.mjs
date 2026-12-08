@@ -1,7 +1,7 @@
 // Connector solids for Mil Circ Printer.
-// Built with Forma (GPL-3.0-or-later, unmodified wasm). This file is free
-// software under the same license so it can be combined with Forma.
-// No warranty. See /vendor/forma/LICENSE and /vendor/forma/NOTICE.
+// Built with Sculta, formerly Forma (GPL-3.0-or-later, unmodified wasm).
+// This file is free software under the same license so it can be combined
+// with Sculta. No warranty. See /vendor/sculta/LICENSE and /vendor/sculta/NOTICE.
 //
 // The geometry lives in one parametric Forma script per part, in src/forma/parts.
 // part-params.ts turns the size tables into each script's parameters; this file
@@ -9,7 +9,7 @@
 
 import inserts from "../../data/inserts.json" with { type: "json" };
 import { shellSpec } from "./spec.ts";
-import { withSession } from "./forma-engine.mjs";
+import { withSession } from "./sculta-engine.mjs";
 import {
   CLAMP,
   backshellParams,
@@ -57,7 +57,7 @@ import {
  */
 function parseStl(buf) {
   const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-  if (bytes.byteLength < 84) throw new Error("Forma returned an empty mesh");
+  if (bytes.byteLength < 84) throw new Error("Sculta returned an empty mesh");
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const tris = dv.getUint32(80, true);
   const map = new Map();
@@ -81,7 +81,7 @@ function parseStl(buf) {
       indices[i * 3 + k] = idx;
     }
   }
-  if (!verts.length) throw new Error("Forma returned an empty mesh");
+  if (!verts.length) throw new Error("Sculta returned an empty mesh");
   return { positions: Float32Array.from(verts), indices };
 }
 

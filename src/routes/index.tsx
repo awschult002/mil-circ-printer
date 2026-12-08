@@ -439,11 +439,11 @@ function Home() {
       <SourcePanel primary={primaryOpt} mate={mateOpt} showMate={bench.showMate} />
       <footer className="legal">
         <p>
-          Geometry kernel: Forma 0.4.5, copyright wrong-nebula. Unmodified. Licensed under the{" "}
-          <a href="/vendor/forma/LICENSE">GNU GPL v3 or later</a>. No warranty.{" "}
-          <a href="https://github.com/wrong-nebula/forma">Corresponding source</a>
+          Geometry kernel: Sculta 0.4.6 (formerly Forma), copyright wrong-nebula. Unmodified. Licensed under the{" "}
+          <a href="/vendor/sculta/LICENSE">GNU GPL v3 or later</a>. No warranty.{" "}
+          <a href="https://github.com/wrong-nebula/sculta">Corresponding source</a>
           {" · "}
-          <a href="/vendor/forma/NOTICE">Notices</a>.
+          <a href="/vendor/sculta/NOTICE">Notices</a>.
         </p>
       </footer>
     </main>

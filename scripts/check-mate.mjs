@@ -16,7 +16,7 @@ import { promisify } from "node:util";
 import { formaSources, listArrangements } from "../src/lib/connector/geometry.mjs";
 
 const run = promisify(execFile);
-const FORMA = join(import.meta.dirname, "../node_modules/forma-3d/bin/forma.mjs");
+const FORMA = join(import.meta.dirname, "../node_modules/sculta-3d/bin/sculta.mjs");
 const SIZES = process.argv.length > 2 ? process.argv.slice(2).map(Number) : [9, 11, 13, 15, 17, 19, 21, 23, 25];
 const CLEARANCES = [0, 0.18, 0.4];
 const RECEPTACLES = ["wall", "jam"];

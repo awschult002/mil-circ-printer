@@ -129,7 +129,7 @@ function DrawingsPage() {
       </header>
 
       <p className="fine draw-lead">
-        Each sheet is Forma's drawing of that solid, exported from the same compile as the mesh: front, right, top,
+        Each sheet is Sculta's drawing of that solid, exported from the same compile as the mesh: front, right, top,
         and an isometric. The kernel writes the numbers as meters. These models are millimeters, so the sheet is
         labeled mm. Compare the envelope with the size table, not with a catalog scan.
       </p>
@@ -159,7 +159,7 @@ function DrawingsPage() {
       {error ? <p className="viewport-error draw-error">{error}</p> : null}
       {phase === "drawing" ? (
         <p className="fine">
-          Drawing {Math.min(sheets.length + 1, planned.length)} of {planned.length}. The page stays usable while Forma
+          Drawing {Math.min(sheets.length + 1, planned.length)} of {planned.length}. The page stays usable while Sculta
           finishes each solid.
         </p>
       ) : null}
@@ -210,9 +210,9 @@ function DrawingsPage() {
 
       <footer className="legal">
         <p>
-          Drawing export is Forma 0.4.5, copyright wrong-nebula. Unmodified WASM.{" "}
-          <a href="/vendor/forma/LICENSE">GNU GPL v3 or later</a>. No warranty.{" "}
-          <a href="https://github.com/wrong-nebula/forma">Corresponding source</a>.
+          Drawing export is Sculta 0.4.6 (formerly Forma), copyright wrong-nebula. Unmodified WASM.{" "}
+          <a href="/vendor/sculta/LICENSE">GNU GPL v3 or later</a>. No warranty.{" "}
+          <a href="https://github.com/wrong-nebula/sculta">Corresponding source</a>.
         </p>
       </footer>
     </main>
