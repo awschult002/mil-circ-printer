@@ -28,7 +28,11 @@ _back = 0 - 1.6 - lip_len
 _len = nut_front - _back
 
 _lip_bore = cyl(_barrel_r + clearance, lip_len + 1, segs=96, z0=_back - 0.5)
-_shoulder_room = cyl(_shoulder_r + clearance, 1.7, segs=96, z0=0 - 1.6)
+# Room for the plug shoulder, opened by the clearance but held 0.1 inside the roots of the
+# thread grooves (which start 0.3 inside the thread bore). At large clearances the room's
+# wall would otherwise land on the groove roots and leave slivers (size 23 at 0.4).
+_room_r = smaller(_shoulder_r + clearance, _r_minor - 0.3 - 0.1)
+_shoulder_room = cyl(_room_r, 1.7, segs=96, z0=0 - 1.6)
 # The mated plug is turned half a turn about Y, which moves a three-start thread by
 # 180 degrees, or 60 past a start. mate_phase puts the grooves back on the receptacle teeth.
 _grooves = triple_internal_grooves(_r_minor, _r_pitch, _r_major, pitch, lead, 0, nut_front + 1.5) | rot(0, 0, mate_phase)
