@@ -1,6 +1,6 @@
 // Evaluates every part script at every shell size with `sculta eval --strict --critique`
 // and fails unless each part is one watertight, manifold solid.
-// Usage: node scripts/check-forma.mjs [--wide] [size ...]
+// Usage: node scripts/check-sculta.mjs [--wide] [size ...]
 // By default every part is checked at the default print fit (clearance 0.18, cable 12).
 // --wide also checks the slider extremes listed in WIDE_FIT_VARIANTS.
 import { execFile } from "node:child_process";
