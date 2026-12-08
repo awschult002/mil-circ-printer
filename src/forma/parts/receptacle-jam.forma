@@ -36,7 +36,7 @@ _r_root = thread_minor / 2 - clearance
 _r_pitch = thread_pitch_dia / 2 - clearance
 _r_crest = thread_major / 2 - clearance
 _r_bore = bore_dia / 2 + clearance
-_r_keyway = keyway_dia / 2 + clearance
+_r_keyway = keyway_r(keyway_dia, clearance, _r_root, main_keyway_w + clearance)
 _r_rear = acc_major / 2 + 0.5
 _r_exit = smaller(acc_major / 2 - 1.5, bore_dia / 2 - 0.6)
 _flange_top = 0 - face_to_flange
@@ -48,14 +48,23 @@ _jam_len = face_to_flange - jam_thread_top
 _front = triple_external(_r_root, _r_pitch, _r_crest, pitch, lead, 0 - 0.3 - thread_len, 0 - 0.3)
 # 0.1 under the thread core so the two cylinders never share a surface.
 _neck = cyl(_r_root - 0.1, jam_thread_top + 0.1, segs=96, z0=0 - jam_thread_top - 0.1)
-# Panel thread M x 1.0 (ISO 60-degree profile), shrunk by the clearance.
-_jam = single_external(jam_major / 2 - 0.6134 - clearance, jam_major / 2 - 0.3248 - clearance, jam_major / 2 - clearance, 1, _flange_top - 0.1, 0 - jam_thread_top + 0.1)
+# Panel thread M x 1.0 (ISO 60-degree profile), shrunk by the clearance, with two wrench
+# flats. The flats are cut from the core and from the tooth separately, then joined: cutting
+# them from the joined thread leaves slivers where the tooth meets the core, and the cut
+# fails at some clearances.
+_jam_root = jam_major / 2 - 0.6134 - clearance
+_jam_pitch = jam_major / 2 - 0.3248 - clearance
+_jam_crest = jam_major / 2 - clearance
+_jam_bottom = _flange_top - 0.1
+_jam_top = 0 - jam_thread_top + 0.1
 _flat_z = _flange_top + _jam_len / 2
 _flats = box(jam_major + 4, jam_major, _jam_len + 2, at=(0, jam_flat / 2 + jam_major / 2, _flat_z)) | add(box(jam_major + 4, jam_major, _jam_len + 2, at=(0, 0 - jam_flat / 2 - jam_major / 2, _flat_z)))
+_jam_core = cyl(_jam_root, _jam_top - _jam_bottom, segs=96, z0=_jam_bottom) | cut(_flats)
+_jam = _jam_core | add(single_external_tooth(_jam_root, _jam_pitch, _jam_crest, 1, _jam_bottom, _jam_top) | cut(_flats))
 _flange = cyl(flange_dia / 2, flange_t, segs=96, z0=_flange_bottom)
 _rear = cyl(_r_rear, _flange_bottom - _rear_end - acc_len + 0.2, segs=96, z0=_rear_end + acc_len - 0.1)
 _acc = metric_male(acc_major - 2 * clearance, 1, acc_len, _rear_end)
-_body = _front | add(_neck) | add(_jam | cut(_flats)) | add(_flange) | add(_rear) | add(_acc)
+_body = _front | add(_neck) | add(_jam) | add(_flange) | add(_rear) | add(_acc)
 
 _bore = cyl(_r_bore, insert_depth + insert_t + 0.5, segs=96, z0=0 - insert_depth - insert_t)
 _exit = cyl(_r_exit, overall_len, segs=64, z0=_rear_end - 0.5)
