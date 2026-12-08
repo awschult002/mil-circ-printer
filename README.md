@@ -24,7 +24,8 @@ The dev server listens on port 8080. Use Node 22 or newer (developed on Node 24)
 | `npm run lint` | ESLint. |
 | `npm test` | Node test runner over `scripts/` and `src/`. |
 | `npm run check:forma` | Builds every part script with Forma `--strict --critique` at every shell size, at the default print fit. Fails unless each part is one watertight solid. |
-| `npm run check:forma -- --wide` | The same, plus the print-fit extremes (clearance 0, 0.05, 0.4, and cable 3). Reports the known failures in Known limits. |
+| `npm run check:forma -- --wide` | The same, plus the print-fit extremes (clearance 0, 0.05, 0.4, and cable 3). |
+| `npm run check:mate` | Mates a plug with each receptacle style at every size and measures the volume each pair of parts shares. Fails if any parts interfere. |
 
 ## Production output
 
@@ -70,7 +71,11 @@ Size tables cite their sources at the top of `spec.ts`: MIL-DTL-38999K (Figs. 3 
 - Some axial lengths are chosen for printing and are not taken from the standard: plug nose length, receptacle insert depth, jam flange thickness. They are marked in `part-params.ts`.
 - Insert 25-37 has contacts H and C at the same position in `src/data/inserts.json`. This is unverified.
 - The M x 1 accessory threads are not clocked. The anti-rotation teeth are not modeled.
-- At some print-clearance settings the jam-nut receptacle fails to compile, and some elbows and the size-23 coupling nut get tiny detached fragments. These are known and not fixed yet.
+- The receptacle keyways are J opened by the print clearance, but never deeper than 0.4 mm under the coupling thread's root. At the larger sizes and clearances that keeps them a little under J; the plug keys still clear them.
+- The coupling nut's shoulder room stays 0.1 mm inside its thread-groove roots, so at large clearances it opens less than the full clearance around the plug shoulder.
+- The elbow outlet bore runs through the outlet collar only. The cable passes between the saddles, which close on the cable diameter.
+- Forma still rejects 4 of 3388 insert builds in a full sweep (25-23 at 0.01, 25-46 at 0.03 and 0.04, 25-11 at 0.14): its cut of many cavities in rows fails the manifold check there.
+- `npm run check:mate` checks one mated pair per size, receptacle style and clearance (0, 0.18, 0.4), with the arrangement that has the most contacts and no backshell.
 
 ## License
 
