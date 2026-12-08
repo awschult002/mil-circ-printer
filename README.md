@@ -23,7 +23,8 @@ The dev server listens on port 8080. Use Node 22 or newer (developed on Node 24)
 | `npm run typecheck` | `tsc --noEmit`. |
 | `npm run lint` | ESLint. |
 | `npm test` | Node test runner over `scripts/` and `src/`. |
-| `npm run check:forma` | Builds every part script with Forma `--strict --critique` at every shell size and at several print-fit settings. Fails unless each part is one watertight solid. |
+| `npm run check:forma` | Builds every part script with Forma `--strict --critique` at every shell size, at the default print fit. Fails unless each part is one watertight solid. |
+| `npm run check:forma -- --wide` | The same, plus the print-fit extremes (clearance 0, 0.05, 0.4, and cable 3). Reports the known failures in Known limits. |
 
 ## Production output
 
