@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Connector solids for Mil Circ Printer.
 // Built with Forma (GPL-3.0-or-later, unmodified wasm). This file is free
 // software under the same license so it can be combined with Forma.
@@ -25,6 +24,37 @@ import {
   wallReceptacleParams,
 } from "./part-params.ts";
 
+/**
+ * @typedef {import("./spec.ts").ShellSize} ShellSize
+ * @typedef {Object} BuildOptions
+ * @property {number} size
+ * @property {"plug" | "wall" | "jam"} style
+ * @property {string} arrangementId
+ * @property {"P" | "S"} gender
+ * @property {"N" | "A" | "B" | "C" | "D" | "E"} keying
+ * @property {number} clearance
+ * @property {"none" | "straight" | "elbow45" | "elbow90" | "boot"} backshell
+ * @property {number} cableDiameter
+ * @property {boolean} printedPins
+ * @property {boolean} slotted
+ * @property {boolean} panel
+ * @property {string} pn
+ *
+ * The size tables are keyed by the nine shell sizes; the UI only offers those.
+ * @typedef {Omit<BuildOptions, "size"> & { size: ShellSize }} SizedOptions
+ * @typedef {{ size: number, clearance: number, pn: string }} CouponOptions
+ * @typedef {import("./part-params.ts").Params} Params
+ * @typedef {import("./spec.ts").ShellSpec} ShellSpec
+ * @typedef {{ positions: Float32Array, indices: Uint32Array }} Mesh
+ * @typedef {{ id: string, label: string, file: string, script: string, params: Params }} PartPlan
+ * @typedef {{ draw?: boolean, onSheet?: (sheet: object) => void }} BuildHooks
+ * @typedef {{ id: string, label: string, filename: string }} PartMeta
+ */
+
+/**
+ * @param {ArrayBuffer | Uint8Array} buf
+ * @returns {Mesh}
+ */
 function parseStl(buf) {
   const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   if (bytes.byteLength < 84) throw new Error("Forma returned an empty mesh");
@@ -53,6 +83,7 @@ function parseStl(buf) {
   return { positions: Float32Array.from(verts), indices };
 }
 
+/** @param {AbortSignal} [signal] */
 function aborted(signal) {
   if (signal?.aborted) {
     const err = new Error("aborted");
@@ -61,6 +92,12 @@ function aborted(signal) {
   }
 }
 
+/**
+ * @param {string} code
+ * @param {string} part
+ * @param {boolean} [draw]
+ * @returns {Promise<Mesh | { svg: string }>}
+ */
 async function evalPart(code, part, draw = false) {
   return withSession(async (session) => {
     try {
@@ -95,23 +132,27 @@ const BACKSHELL_LABEL = {
  * The parts of one connector half, in build order. `id` is the part name the script
  * ends with and the role the viewer uses; `script` is the file in src/forma/parts.
  */
+/**
+ * @param {BuildOptions} opt
+ * @returns {PartPlan[]}
+ */
 function connectorParts(opt) {
   const list = [];
   if (opt.style === "plug") {
-    list.push({ id: "shell", label: "Plug shell", file: "shell", script: "plug-shell", params: plugShellParams(opt) });
-    list.push({ id: "nut", label: "Coupling nut", file: "coupling-nut", script: "coupling-nut", params: couplingNutParams(opt) });
+    list.push({ id: "shell", label: "Plug shell", file: "shell", script: "plug-shell", params: plugShellParams(/** @type {SizedOptions} */ (/** @type {unknown} */ (opt))) });
+    list.push({ id: "nut", label: "Coupling nut", file: "coupling-nut", script: "coupling-nut", params: couplingNutParams(/** @type {SizedOptions} */ (/** @type {unknown} */ (opt))) });
   } else if (opt.style === "jam") {
-    list.push({ id: "shell", label: "Jam-nut receptacle", file: "shell", script: "receptacle-jam", params: jamReceptacleParams(opt) });
-    list.push({ id: "jamnut", label: "Jam nut", file: "jam-nut", script: "jam-nut", params: jamNutParams(opt) });
+    list.push({ id: "shell", label: "Jam-nut receptacle", file: "shell", script: "receptacle-jam", params: jamReceptacleParams(/** @type {SizedOptions} */ (/** @type {unknown} */ (opt))) });
+    list.push({ id: "jamnut", label: "Jam nut", file: "jam-nut", script: "jam-nut", params: jamNutParams(/** @type {SizedOptions} */ (/** @type {unknown} */ (opt))) });
   } else {
-    list.push({ id: "shell", label: "Wall-mount receptacle", file: "shell", script: "receptacle-wall", params: wallReceptacleParams(opt) });
+    list.push({ id: "shell", label: "Wall-mount receptacle", file: "shell", script: "receptacle-wall", params: wallReceptacleParams(/** @type {SizedOptions} */ (/** @type {unknown} */ (opt))) });
   }
   list.push({
     id: "insert",
     label: opt.gender === "P" ? "Pin insert" : "Socket insert",
     file: "insert",
     script: "insert",
-    params: insertParams(opt),
+    params: insertParams(/** @type {SizedOptions} */ (/** @type {unknown} */ (opt))),
   });
   if (opt.backshell !== "none") {
     list.push({
@@ -119,7 +160,7 @@ function connectorParts(opt) {
       label: BACKSHELL_LABEL[opt.backshell],
       file: "backshell",
       script: BACKSHELL_SCRIPT[opt.backshell],
-      params: backshellParams(opt),
+      params: backshellParams(/** @type {SizedOptions} */ (/** @type {unknown} */ (opt))),
     });
   }
   // A panel template only makes sense for a receptacle; a plug hangs on its cable.
@@ -129,23 +170,32 @@ function connectorParts(opt) {
       label: "Panel template",
       file: "panel",
       script: opt.style === "jam" ? "panel-jam" : "panel-wall",
-      params: panelParams(opt),
+      params: panelParams(/** @type {SizedOptions} */ (/** @type {unknown} */ (opt))),
     });
   }
   return list;
 }
 
+/**
+ * @param {CouponOptions} opt
+ * @returns {PartPlan[]}
+ */
 function couponParts(opt) {
   return [
-    { id: "coupon-male", label: "External thread coupon", file: "thread-external", script: "thread-coupon-external", params: couponParams(opt, "external") },
-    { id: "coupon-female", label: "Internal thread coupon", file: "thread-internal", script: "thread-coupon-internal", params: couponParams(opt, "internal") },
+    { id: "coupon-male", label: "External thread coupon", file: "thread-external", script: "thread-coupon-external", params: couponParams(/** @type {{ size: ShellSize, clearance: number }} */ (opt), "external") },
+    { id: "coupon-female", label: "Internal thread coupon", file: "thread-internal", script: "thread-coupon-internal", params: couponParams(/** @type {{ size: ShellSize, clearance: number }} */ (opt), "internal") },
   ];
 }
 
+/**
+ * @param {{ pn: string }} opt
+ * @param {PartPlan} part
+ */
 function toSource(opt, part) {
   return { id: part.id, label: part.label, filename: `${opt.pn}-${part.file}.forma`, code: partScript(part.script, part.params) };
 }
 
+/** @param {number} size */
 export function listArrangements(size) {
   return Object.entries(inserts)
     .filter(([, v]) => v.shell === size)
@@ -157,31 +207,51 @@ export function listArrangements(size) {
     }));
 }
 
+/** @param {string} id */
 export function arrangement(id) {
-  return inserts[id] ?? null;
+  return /** @type {Record<string, (typeof inserts)[keyof typeof inserts]>} */ (inserts)[id] ?? null;
 }
 
+/** @param {BuildOptions} opt */
 export function formaSources(opt) {
   return connectorParts(opt).map((part) => toSource(opt, part));
 }
 
+/** @param {unknown} value */
 function xmlText(value) {
   return String(value).replace(/[&<>]/g, (ch) => (ch === "&" ? "&" : ch === "<" ? "<" : ">"));
 }
 
+/**
+ * @param {number} a
+ * @param {number} b
+ * @param {number} tol
+ */
 function near(a, b, tol) {
   return Math.abs(a - b) <= tol;
 }
 
+/** @param {number} n */
 function mm(n) {
   return Number(n).toFixed(2);
 }
 
 /** The scripts say units("mm"), so the sheet is already in millimeters. Only the title changes. */
+/**
+ * @param {string} svg
+ * @param {string} title
+ */
 function relabelDrawing(svg, title) {
   return svg.replace(/PART: [^<]+/, `PART: ${xmlText(title)}`);
 }
 
+/**
+ * @param {PartMeta} src
+ * @param {BuildOptions} opt
+ * @param {ShellSpec} spec
+ * @param {number[]} box
+ * @param {boolean} watertight
+ */
 function sheetChecks(src, opt, spec, box, watertight) {
   const [x, y, z] = box;
   const rows = [
@@ -287,6 +357,12 @@ function sheetChecks(src, opt, spec, box, watertight) {
   return rows;
 }
 
+/**
+ * @param {PartMeta} src
+ * @param {string} raw
+ * @param {BuildOptions} opt
+ * @param {ShellSpec} spec
+ */
 function finishSheet(src, raw, opt, spec) {
   const size = raw.match(/SIZE:\s*([\d.]+)\s*x\s*([\d.]+)\s*x\s*([\d.]+)/);
   const box = size ? [Number(size[1]), Number(size[2]), Number(size[3])] : [0, 0, 0];
@@ -302,9 +378,17 @@ function finishSheet(src, raw, opt, spec) {
   };
 }
 
-/** Runs each part script. With hooks.draw it sends drawing sheets instead of meshes. */
+/**
+ * Runs each part script. With hooks.draw it sends drawing sheets instead of meshes.
+ * @param {BuildOptions} opt
+ * @param {PartPlan[]} list
+ * @param {(part: PartPlan) => string} partName
+ * @param {AbortSignal} [signal]
+ * @param {BuildHooks} [hooks]
+ * @returns {Promise<Array<PartMeta & Mesh>>}
+ */
 async function buildParts(opt, list, partName, signal, hooks) {
-  const spec = shellSpec(opt.size);
+  const spec = shellSpec(/** @type {ShellSize} */ (opt.size));
   const draw = Boolean(hooks?.draw);
   const parts = [];
   for (const part of list) {
@@ -314,36 +398,54 @@ async function buildParts(opt, list, partName, signal, hooks) {
     aborted(signal);
     const filename = `${opt.pn}-${part.file}`;
     if (draw) {
-      hooks.onSheet(finishSheet({ id: part.id, label: part.label, filename: `${filename}.svg` }, made.svg, opt, spec));
+      const { svg } = /** @type {{ svg: string }} */ (made);
+      hooks?.onSheet?.(finishSheet({ id: part.id, label: part.label, filename: `${filename}.svg` }, svg, opt, spec));
     } else {
-      parts.push({ id: part.id, label: part.label, filename: `${filename}.stl`, ...made });
+      parts.push({ id: part.id, label: part.label, filename: `${filename}.stl`, .../** @type {Mesh} */ (made) });
     }
   }
   return parts;
 }
 
+/**
+ * @param {BuildOptions} opt
+ * @param {AbortSignal} [signal]
+ * @param {BuildHooks} [hooks]
+ */
 export async function buildConnector(opt, signal, hooks) {
   aborted(signal);
   const parts = await buildParts(opt, connectorParts(opt), (part) => part.id, signal, hooks);
-  return { spec: shellSpec(opt.size), parts };
+  return { spec: shellSpec(/** @type {ShellSize} */ (opt.size)), parts };
 }
 
+/** @param {CouponOptions} opt */
 export function couponSources(opt) {
   return couponParts(opt).map((part) => toSource(opt, part));
 }
 
+/**
+ * @param {CouponOptions} opt
+ * @param {AbortSignal} [signal]
+ * @param {BuildHooks} [hooks]
+ */
 export async function buildCoupon(opt, signal, hooks) {
   aborted(signal);
-  return buildParts(opt, couponParts(opt), () => "coupon", signal, hooks);
+  return buildParts(/** @type {BuildOptions} */ (opt), couponParts(opt), () => "coupon", signal, hooks);
 }
 
-/** Same compile as the mesh. The SVG is the drawing export of that session. */
+/**
+ * Same compile as the mesh. The SVG is the drawing export of that session.
+ * @param {BuildOptions} opt
+ * @param {AbortSignal | undefined} signal
+ * @param {(sheet: object) => void} onSheet
+ */
 export async function drawConnector(opt, signal, onSheet) {
   const hooks = { draw: true, onSheet };
   await buildConnector(opt, signal, hooks);
   await buildCoupon({ size: opt.size, clearance: opt.clearance, pn: opt.pn }, signal, hooks);
 }
 
+/** @param {Array<{ indices: Uint32Array }>} parts */
 export function meshStats(parts) {
   let tris = 0;
   for (const p of parts) tris += p.indices.length / 3;
