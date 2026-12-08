@@ -74,8 +74,8 @@ Size tables cite their sources at the top of `spec.ts`: MIL-DTL-38999K (Figs. 3 
 - The receptacle keyways are J opened by the print clearance, but never deeper than 0.4 mm under the coupling thread's root. At the larger sizes and clearances that keeps them a little under J; the plug keys still clear them.
 - The coupling nut's shoulder room stays 0.1 mm inside its thread-groove roots, so at large clearances it opens less than the full clearance around the plug shoulder.
 - The elbow outlet bore runs through the outlet collar only. The cable passes between the saddles, which close on the cable diameter.
-- Forma still rejects 4 of 3388 insert builds in a full sweep (25-23 at 0.01, 25-46 at 0.03 and 0.04, 25-11 at 0.14): its cut of many cavities in rows fails the manifold check there.
-- `npm run check:mate` checks one mated pair per size, receptacle style and clearance (0, 0.18, 0.4), with the arrangement that has the most contacts and no backshell.
+- Forma still rejects 19 of 6776 distinct insert builds in a full sweep (every arrangement, both genders, plug and receptacle, clearance 0 to 0.2 and 0.4), mostly large socket inserts such as 25-1 at 0.12 to 0.13. None is at the default 0.18 clearance. Its cut of many cavities set in rows fails the manifold check there; a different clearance builds.
+- `npm run check:mate` checks one mated pair per size, receptacle style and clearance (0, 0.18, 0.4), with the arrangement that has the most contacts and no backshell. At zero clearance the coupling threads are line to line and overlap by up to about 0.2 mm³ (size 25); those fits are reported, not failed.
 
 ## License
 
