@@ -1,0 +1,73 @@
+# Jam nut receptacle, D38999/24 style. Mounts from behind the panel: the round flange
+# sits behind the panel and the jam nut clamps it from the front.
+# Z = 0 is the mating face. The shell runs toward -Z.
+
+# @params  (the app writes these for each shell size; values below are size 17)
+clearance = 0.18           # print clearance, mm; opens bores and keyways, shrinks threads
+thread_major = 30.1117     # coupling thread, 2A major diameter, max
+thread_pitch_dia = 29.2481 # 2A pitch diameter, max
+thread_minor = 27.8257     # 2A minor diameter, min
+pitch = 2.54               # 0.1P
+lead = 7.62                # 0.3L, three starts
+thread_len = 11            # full thread, at least 10.87
+bore_dia = 23.72           # receptacle bore H
+keyway_dia = 25.87         # keyway root diameter J
+main_keyway_w = 3.25       # master keyway width
+minor_keyway_w = 1.65      # minor keyway width
+key_a = 80                 # minor keyway angles, degrees counter-clockwise from the master
+key_b = 142
+key_c = 196
+key_d = 293
+keyway_depth = 8.5
+jam_major = 32             # panel thread X, M x 1.0
+jam_flat = 30.15           # across the two flats on the panel thread (W)
+jam_thread_top = 13        # mating face to the start of the panel thread
+face_to_flange = 22        # mating face to flange front face, at most 22.61
+flange_dia = 44.505        # round flange (U)
+flange_t = 2.4             # flange thickness
+acc_major = 25             # accessory thread M x 1.0
+acc_len = 7.2
+overall_len = 32           # at most 32.51
+insert_depth = 8.5
+insert_t = 3.6
+# @end
+
+_r_root = thread_minor / 2 - clearance
+_r_pitch = thread_pitch_dia / 2 - clearance
+_r_crest = thread_major / 2 - clearance
+_r_bore = bore_dia / 2 + clearance
+_r_keyway = keyway_r(keyway_dia, clearance, _r_root, main_keyway_w + clearance)
+_r_rear = acc_major / 2 + 0.5
+_r_exit = smaller(acc_major / 2 - 1.5, bore_dia / 2 - 0.6)
+_flange_top = 0 - face_to_flange
+_flange_bottom = _flange_top - flange_t
+_rear_end = 0 - overall_len
+_jam_len = face_to_flange - jam_thread_top
+
+# Body: coupling thread, a plain neck, the panel thread with two flats, flange, rear body.
+_front = triple_external(_r_root, _r_pitch, _r_crest, pitch, lead, 0 - 0.3 - thread_len, 0 - 0.3)
+# 0.1 under the thread core so the two cylinders never share a surface.
+_neck = cyl(_r_root - 0.1, jam_thread_top + 0.1, segs=96, z0=0 - jam_thread_top - 0.1)
+# Panel thread M x 1.0 (ISO 60-degree profile), shrunk by the clearance, with two wrench
+# flats. The flats are cut from the core and from the tooth separately, then joined: cutting
+# them from the joined thread leaves slivers where the tooth meets the core, and the cut
+# fails at some clearances.
+_jam_root = jam_major / 2 - 0.6134 - clearance
+_jam_pitch = jam_major / 2 - 0.3248 - clearance
+_jam_crest = jam_major / 2 - clearance
+_jam_bottom = _flange_top - 0.1
+_jam_top = 0 - jam_thread_top + 0.1
+_flat_z = _flange_top + _jam_len / 2
+_flats = box(jam_major + 4, jam_major, _jam_len + 2, at=(0, jam_flat / 2 + jam_major / 2, _flat_z)) | add(box(jam_major + 4, jam_major, _jam_len + 2, at=(0, 0 - jam_flat / 2 - jam_major / 2, _flat_z)))
+_jam_core = cyl(_jam_root, _jam_top - _jam_bottom, segs=96, z0=_jam_bottom) | cut(_flats)
+_jam = _jam_core | add(single_external_tooth(_jam_root, _jam_pitch, _jam_crest, 1, _jam_bottom, _jam_top) | cut(_flats))
+_flange = cyl(flange_dia / 2, flange_t, segs=96, z0=_flange_bottom)
+_rear = cyl(_r_rear, _flange_bottom - _rear_end - acc_len + 0.2, segs=96, z0=_rear_end + acc_len - 0.1)
+_acc = metric_male(acc_major - 2 * clearance, 1, acc_len, _rear_end)
+_body = _front | add(_neck) | add(_jam) | add(_flange) | add(_rear) | add(_acc)
+
+_bore = cyl(_r_bore, insert_depth + insert_t + 0.5, segs=96, z0=0 - insert_depth - insert_t)
+_exit = cyl(_r_exit, overall_len, segs=64, z0=_rear_end - 0.5)
+_ways = key_block(main_keyway_w + clearance, _r_bore - 0.3, _r_keyway, 0 - keyway_depth, 0.5, 0) | add(key_block(minor_keyway_w + clearance, _r_bore - 0.3, _r_keyway, 0 - keyway_depth, 0.5, key_a)) | add(key_block(minor_keyway_w + clearance, _r_bore - 0.3, _r_keyway, 0 - keyway_depth, 0.5, key_b)) | add(key_block(minor_keyway_w + clearance, _r_bore - 0.3, _r_keyway, 0 - keyway_depth, 0.5, key_c)) | add(key_block(minor_keyway_w + clearance, _r_bore - 0.3, _r_keyway, 0 - keyway_depth, 0.5, key_d))
+
+shell = _body | cut(_bore) | cut(_exit) | cut(_ways)

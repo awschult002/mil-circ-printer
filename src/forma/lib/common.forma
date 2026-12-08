@@ -1,0 +1,30 @@
+# Shared helpers for every connector part.
+# Millimeters. Z points out of the mating face. Angles are degrees.
+units("mm")
+
+def larger(a, b) = (a + b + abs(a - b)) / 2
+def smaller(a, b) = (a + b - abs(a - b)) / 2
+
+# A key, or a keyway cutter, at 12 o'clock between two radii, turned `turn` degrees about Z.
+# A positive turn is counter-clockwise looking at the mating face.
+def key_block(width, r_in, r_out, z_bottom, z_top, turn) = box(width, r_out - r_in, z_top - z_bottom, at=(0, (r_in + r_out) / 2, (z_bottom + z_top) / 2)) | rot(0, 0, turn)
+
+# Keyway root radius for a receptacle: J opened by the clearance, but held 0.4 under the
+# coupling thread's root radius (measured at the corner of a keyway `width` wide), so the
+# keyway never runs into the thread teeth, which sink 0.2 into the thread core.
+def keyway_r(keyway_dia, clearance, r_root, width) = smaller(keyway_dia / 2 + clearance, sqrt((r_root - 0.4) * (r_root - 0.4) - width * width / 4))
+
+# A mounting slot along X, centred on the origin: round ends `length` apart, `width` wide.
+def slot(length, width, height) = cyl(width / 2, height, segs=32, at=(length / 2, 0, 0)) | add(cyl(width / 2, height, segs=32, at=(0 - length / 2, 0, 0))) | add(box(length + 0.01, width, height))
+
+# A single-start metric thread (M x pitch) on its core, from z_bottom up `length`.
+def metric_male(major, pitch, length, z_bottom) = thread(r_minor=major / 2 - 0.62 * pitch, r_major=major / 2, pitch=pitch, turns=length / pitch, segs=48, z0=z_bottom)
+
+# A cutter that leaves a metric internal thread (crest at the minor radius) in a solid.
+def metric_female_cutter(major, pitch, length, z_bottom) = thread(r_minor=major / 2 - 0.62 * pitch, r_major=major / 2 + 0.08, pitch=pitch, turns=length / pitch, segs=48, z0=z_bottom)
+
+# Plug body radii, shared by the plug shell and its coupling nut so the two always agree.
+# The barrel clears the nose and the accessory thread; the shoulder sits halfway between
+# the barrel and the coupling nut's thread crest, so the nut's rear lip can pull on it.
+def plug_barrel_r(nose_dia, acc_major) = larger(nose_dia / 2 + 0.6, acc_major / 2 + 0.3)
+def plug_shoulder_r(nose_dia, acc_major, nut_minor, clearance) = (plug_barrel_r(nose_dia, acc_major) + clearance + nut_minor / 2) / 2

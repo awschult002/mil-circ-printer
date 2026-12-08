@@ -69,7 +69,7 @@ async function pump() {
       if (!fromExport) active = ac;
       try {
         if (msg.kind === "draw") {
-          await drawConnector(msg.opt, ac.signal, (sheet: object) => {
+          await drawConnector(msg.opt as unknown as import("./geometry.mjs").BuildOptions, ac.signal, (sheet: object) => {
             if (ac.signal.aborted) return;
             scope.postMessage({ type: "sheet", job: msg.job, sheet });
           });

@@ -1,0 +1,17 @@
+# Panel template for the wall receptacle: a plate with the panel bore and four holes on a
+# square pattern. It sits behind the receptacle flange.
+
+# @params  (the app writes these for each shell size; values below are size 17)
+flange_sq = 33.3      # receptacle flange (B); the plate is larger
+panel_bore = 30.96    # panel bore (M)
+hole_spacing = 26.97  # hole pattern, square (C)
+hole_dia = 3.25       # mounting hole
+thickness = 3.2       # panel thickness
+panel_z = -22.505     # front face of the panel (back face of the flange)
+# @end
+
+_side = flange_sq + 12
+_plate = box(_side, _side, thickness, at=(0, 0, panel_z - thickness / 2))
+_bore = cyl(panel_bore / 2, thickness + 1, segs=96, z0=panel_z - thickness - 0.5)
+_holes = cyl(hole_dia / 2, thickness + 1, segs=32, z0=panel_z - thickness - 0.5) | move(hole_spacing / 2, hole_spacing / 2, 0) | radial(4, axis=z)
+panel = _plate | cut(_bore) | cut(_holes)

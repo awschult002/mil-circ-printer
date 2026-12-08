@@ -1,0 +1,20 @@
+# Jam nut for the D38999/24 receptacle: a hex nut on the panel thread.
+# It sits in front of the panel, between the panel and the coupling thread.
+
+# @params  (the app writes these for each shell size; values below are size 17)
+clearance = 0.18     # print clearance, mm; opens the thread
+across_flats = 41.3  # hex across flats (V)
+jam_major = 32       # panel thread X, M x 1.0
+nut_top = -14.4      # front face, mating face to nut is 14.10 to 14.71
+nut_bottom = -19.45  # back face, on the panel
+# @end
+
+_hex = cyl(across_flats / sqrt(3), nut_top - nut_bottom, segs=6, z0=nut_bottom) | rot(0, 0, 30)
+# Panel thread M x 1.0, ISO 60-degree profile, opened by the clearance. Same swept profile
+# as the thread on the receptacle.
+_r_minor = jam_major / 2 - 0.5413 + clearance
+_r_pitch = jam_major / 2 - 0.3248 + clearance
+_r_major = jam_major / 2 + clearance
+_bore = cyl(_r_minor, nut_top - nut_bottom + 3, segs=96, z0=nut_bottom - 1.5)
+_groove = single_internal_groove(_r_minor, _r_pitch, _r_major, 1, nut_bottom - 0.5, nut_top + 0.5)
+jamnut = _hex | cut(_bore) | cut(_groove)

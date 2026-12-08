@@ -1,0 +1,20 @@
+# Internal thread coupon: one lead of the coupling nut thread in a ring.
+
+# @params  (the app writes these for each shell size; values below are size 17)
+clearance = 0.18           # print clearance, mm; opens this internal thread
+thread_minor = 28.636      # 2B minor diameter, min
+thread_pitch_dia = 29.2989 # 2B pitch diameter, min
+thread_major = 30.2641     # 2B major diameter, min
+pitch = 2.54
+lead = 7.62
+outer_dia = 35.71          # coupling nut OD (D38999/26 DD max)
+length = 8.72
+# @end
+
+_r_minor = thread_minor / 2 + clearance
+_r_pitch = thread_pitch_dia / 2 + clearance
+_r_major = thread_major / 2 + clearance
+
+_ring = pipe(outer_dia / 2, _r_minor, length, segs=96, z0=0)
+_grooves = triple_internal_grooves(_r_minor, _r_pitch, _r_major, pitch, lead, 0 - 1.5, length + 1.5)
+coupon = _ring | cut(_grooves)

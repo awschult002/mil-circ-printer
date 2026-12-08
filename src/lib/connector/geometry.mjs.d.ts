@@ -37,9 +37,7 @@ export function arrangement(
   contacts: { id: string; x: number; y: number; size: string }[];
 } | null;
 export function buildConnector(opt: BuildOptions, signal?: AbortSignal): Promise<{
-  boreR: number;
-  insertR: number;
-  noseLen: number;
+  spec: import("./spec").ShellSpec;
   parts: MeshPart[];
 }>;
 export interface FormaSource {

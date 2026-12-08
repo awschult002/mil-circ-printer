@@ -1,5 +1,4 @@
-// @ts-nocheck
-// Modified version of forma-3d lib/index.mjs (forma-3d 0.4.2).
+// Modified version of forma-3d lib/index.mjs (forma-3d 0.4.5).
 // Copyright (C) wrong-nebula. Modified 2026-12-02: load the unmodified
 // wasm in the browser without node:fs. Changes are this loader only.
 //
@@ -17,14 +16,36 @@ const decoder = new TextDecoder("utf-8");
 
 const WASM_PUBLIC = "/vendor/forma/forma.wasm";
 
+/** @type {Promise<FormaEngine> | null} */
 let cachedEngine = null;
 
+/**
+ * @typedef {Object} FormaWasmExports
+ * @property {WebAssembly.Memory} memory
+ * @property {(len: number) => number} forma_alloc
+ * @property {(ptr: number, len: number) => void} forma_dealloc
+ * @property {() => number} forma_result_ptr
+ * @property {() => number} forma_result_len
+ * @property {() => number} forma_result_is_err
+ * @property {() => number} forma_session_new
+ * @property {(id: number, ptr: number, len: number, mode: number, strict: number) => void} forma_session_eval
+ * @property {(id: number, fptr: number, flen: number, pptr: number, plen: number, size: number) => void} forma_session_export
+ * @property {(id: number) => void} forma_session_free
+ */
+
 class FormaEngine {
+  /** @param {WebAssembly.Instance} instance */
   constructor(instance) {
-    this.exports = instance.exports;
-    this.memory = instance.exports.memory;
+    this.exports = /** @type {FormaWasmExports} */ (/** @type {unknown} */ (instance.exports));
+    this.memory = this.exports.memory;
   }
 
+  /**
+   * @template T
+   * @param {string} str
+   * @param {(ptr: number, len: number) => T} fn
+   * @returns {T}
+   */
   _withUtf8(str, fn) {
     const bytes = encoder.encode(str ?? "");
     const ptr = this.exports.forma_alloc(bytes.length);
@@ -54,6 +75,10 @@ class FormaEngine {
 }
 
 class FormaSession {
+  /**
+   * @param {FormaEngine} engine
+   * @param {number} id
+   */
   constructor(engine, id) {
     this._engine = engine;
     this._id = id;
@@ -64,6 +89,10 @@ class FormaSession {
     if (this._freed) throw new Error("Forma session has been freed");
   }
 
+  /**
+   * @param {string} code
+   * @param {{ strict?: boolean }} [options]
+   */
   eval(code, { strict = true } = {}) {
     this._checkOpen();
     this._engine._withUtf8(code, (ptr, len) => {
@@ -72,6 +101,11 @@ class FormaSession {
     return JSON.parse(decoder.decode(this._engine._readResultBytes()));
   }
 
+  /**
+   * @param {string} format
+   * @param {{ part?: string }} [options]
+   * @returns {Uint8Array}
+   */
   exportBytes(format, { part = "" } = {}) {
     this._checkOpen();
     return this._engine._withUtf8(format, (ep, el) =>
@@ -91,7 +125,10 @@ class FormaSession {
 }
 
 async function wasmBytes() {
-  const inPage = typeof window !== "undefined" || typeof WorkerGlobalScope !== "undefined";
+  // `typeof` on an undeclared global is safe at runtime; in a worker there is no `window`.
+  const inPage =
+    typeof window !== "undefined" ||
+    (typeof self !== "undefined" && /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (self)).WorkerGlobalScope !== undefined);
   if (!inPage && typeof process !== "undefined" && typeof process.getBuiltinModule === "function") {
     const fs = process.getBuiltinModule("fs/promises");
     const url = new URL("../../../node_modules/forma-3d/wasm/forma.wasm", import.meta.url);
@@ -113,6 +150,11 @@ export async function loadFormaEngine() {
   return cachedEngine;
 }
 
+/**
+ * @template T
+ * @param {(session: FormaSession) => T | Promise<T>} fn
+ * @returns {Promise<T>}
+ */
 export async function withSession(fn) {
   const engine = await loadFormaEngine();
   const session = engine.createSession();

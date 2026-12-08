@@ -1,0 +1,53 @@
+# Multi-start helical threads for the Series III coupling (0.1P-0.3L-TS: three starts).
+# Each start is a trapezoid tooth swept along a right-hand helix. The flanks are 60 degrees,
+# as in the MIL-DTL-38999 modified stub thread.
+
+# Axial width of a 60-degree tooth at radius r, given its width at the pitch radius.
+def tooth_width(width_at_pitch, r_pitch, r) = width_at_pitch - 2 * tan(pi / 6) * (r - r_pitch)
+
+# Points on a right-hand helix of radius r from z_start to z_end. The angle is measured
+# from z = 0, so every thread with the same lead and phase lines up along the axis:
+# at height z the helix is at phase + 360 * z / lead degrees.
+def helix_path(r, z_start, z_end, lead, phase) = [(r * cos(pi * phase / 180 + 2 * pi * (z_start + (z_end - z_start) * i / 96) / lead), r * sin(pi * phase / 180 + 2 * pi * (z_start + (z_end - z_start) * i / 96) / lead), z_start + (z_end - z_start) * i / 96) for i in range(97)]
+
+# Tooth cross-section around the path radius: w_in wide at r_in, w_out wide at r_out.
+# The sweep holds it square to the helix, so axial widths are scaled by cos(helix angle).
+def tooth_profile(r_in, r_out, w_in, w_out, slope) = [((r_in - r_out) / 2, 0 - w_in * slope / 2), ((r_out - r_in) / 2, 0 - w_out * slope / 2), ((r_out - r_in) / 2, w_out * slope / 2), ((r_in - r_out) / 2, w_in * slope / 2)]
+
+def helix_slope(r, lead) = cos(atan(lead / (2 * pi * r)))
+
+# sweep() carries its profile along the path with a rotation-minimizing frame. On a helix
+# that frame turns about the path by 360 * sin(helix angle) degrees per turn, which would
+# tilt the tooth more and more toward its far end. This is the twist that cancels it.
+def helix_twist(r, z_start, z_end, lead) = 360 * (z_end - z_start) / lead * sin(atan(lead / (2 * pi * r)))
+
+# One start of a thread: a helical tooth between radii r_in and r_out.
+def thread_start(r_in, r_out, w_in, w_out, z_start, z_end, lead, phase) = sweep(tooth_profile(r_in, r_out, w_in, w_out, helix_slope((r_in + r_out) / 2, lead)), helix_path((r_in + r_out) / 2, z_start, z_end, lead, phase), twist=helix_twist((r_in + r_out) / 2, z_start, z_end, lead))
+
+# Three-start external thread: a core at the root radius and three teeth 120 degrees apart.
+# The teeth sink 0.2 into the core so the union overlaps instead of touching.
+def triple_external(r_root, r_pitch, r_crest, pitch, lead, z_bottom, z_top) = cyl(r_root, z_top - z_bottom, segs=96, z0=z_bottom) | add(thread_start(r_root - 0.2, r_crest, tooth_width(pitch / 2, r_pitch, r_root - 0.2), tooth_width(pitch / 2, r_pitch, r_crest), z_bottom + pitch / 2, z_top - pitch / 2, lead, 0)) | add(thread_start(r_root - 0.2, r_crest, tooth_width(pitch / 2, r_pitch, r_root - 0.2), tooth_width(pitch / 2, r_pitch, r_crest), z_bottom + pitch / 2, z_top - pitch / 2, lead, 120)) | add(thread_start(r_root - 0.2, r_crest, tooth_width(pitch / 2, r_pitch, r_root - 0.2), tooth_width(pitch / 2, r_pitch, r_crest), z_bottom + pitch / 2, z_top - pitch / 2, lead, 240))
+
+# The three grooves of an internal thread, to cut from a bore at the minor radius.
+# A groove has the shape of the mating external tooth. It starts 0.3 inside the bore.
+def triple_internal_grooves(r_minor, r_pitch, r_major, pitch, lead, z_bottom, z_top) = thread_start(r_minor - 0.3, r_major, tooth_width(pitch / 2, r_pitch, r_minor - 0.3), tooth_width(pitch / 2, r_pitch, r_major), z_bottom, z_top, lead, 0) | add(thread_start(r_minor - 0.3, r_major, tooth_width(pitch / 2, r_pitch, r_minor - 0.3), tooth_width(pitch / 2, r_pitch, r_major), z_bottom, z_top, lead, 120)) | add(thread_start(r_minor - 0.3, r_major, tooth_width(pitch / 2, r_pitch, r_minor - 0.3), tooth_width(pitch / 2, r_pitch, r_major), z_bottom, z_top, lead, 240))
+
+# Points on a right-hand helix with 255 steps (sweep() takes at most 256 points), angle
+# measured from z = 0. Enough for single-start threads up to about ten turns.
+def fine_helix(r, z_start, z_end, lead) = [(r * cos(2 * pi * (z_start + (z_end - z_start) * i / 255) / lead), r * sin(2 * pi * (z_start + (z_end - z_start) * i / 255) / lead), z_start + (z_end - z_start) * i / 255) for i in range(256)]
+
+# The tooth of a single-start 60-degree external thread, to add to a core of radius r_root.
+# Swept, so it stays a clean solid when flats are cut across it (the built-in thread() does
+# not at every size), and its flanks are straight 60-degree flanks (the built-in thread()
+# profile is rounded). The tooth sinks only 0.05 into the core: any deeper and its base is
+# wider than the pitch, so neighbouring turns would overlap. The tooth stops a pitch short
+# of each end so its tilted end faces stay clear of the core's flat ends.
+def single_external_tooth(r_root, r_pitch, r_crest, pitch, z_bottom, z_top) = sweep(tooth_profile(r_root - 0.05, r_crest, tooth_width(pitch / 2, r_pitch, r_root - 0.05), tooth_width(pitch / 2, r_pitch, r_crest), helix_slope((r_root - 0.05 + r_crest) / 2, pitch)), fine_helix((r_root - 0.05 + r_crest) / 2, z_bottom + pitch, z_top - pitch, pitch), twist=helix_twist((r_root - 0.05 + r_crest) / 2, z_bottom + pitch, z_top - pitch, pitch))
+
+# Single-start 60-degree external thread: the core and its tooth.
+def single_external(r_root, r_pitch, r_crest, pitch, z_bottom, z_top) = cyl(r_root, z_top - z_bottom, segs=96, z0=z_bottom) | add(single_external_tooth(r_root, r_pitch, r_crest, pitch, z_bottom, z_top))
+
+# The groove of a single-start 60-degree internal thread, from 0.15 inside the bore (its
+# base is still narrower than the pitch) out to the major radius. Cut the bore first, then
+# this groove: cutting the two as one union fails at the larger shell sizes.
+def single_internal_groove(r_minor, r_pitch, r_major, pitch, z_bottom, z_top) = sweep(tooth_profile(r_minor - 0.15, r_major, tooth_width(pitch / 2, r_pitch, r_minor - 0.15), tooth_width(pitch / 2, r_pitch, r_major), helix_slope((r_minor - 0.15 + r_major) / 2, pitch)), fine_helix((r_minor - 0.15 + r_major) / 2, z_bottom, z_top, pitch), twist=helix_twist((r_minor - 0.15 + r_major) / 2, z_bottom, z_top, pitch))

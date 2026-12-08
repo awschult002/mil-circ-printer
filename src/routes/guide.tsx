@@ -43,7 +43,7 @@ function GuideLayout() {
       <footer className="legal">
         <p>
           Figures on these pages are original schematics from the interface data in this app, not scans of a catalog.
-          Geometry kernel: Forma 0.4.2, copyright wrong-nebula. Unmodified.{" "}
+          Geometry kernel: Forma 0.4.5, copyright wrong-nebula. Unmodified.{" "}
           <a href="/vendor/forma/LICENSE">GNU GPL v3 or later</a>. No warranty.{" "}
           <a href="https://github.com/wrong-nebula/forma">Corresponding source</a>.
         </p>

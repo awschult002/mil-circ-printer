@@ -1,0 +1,14 @@
+# Panel template for the jam nut receptacle: a plate with the D-flat cut-out (AA with two
+# flats BB) that stops the shell turning. It sits between the jam nut and the flange.
+
+# @params  (the app writes these for each shell size; values below are size 17)
+plate_size = 54.5     # plate side, larger than the flange
+cutout_dia = 32.01    # cut-out diameter (AA)
+cutout_flats = 30.6   # across the flats (BB)
+thickness = 2.55      # panel thickness (Z), front of flange to back of jam nut
+panel_z = -19.45      # front face of the panel
+# @end
+
+_plate = box(plate_size, plate_size, thickness, at=(0, 0, panel_z - thickness / 2))
+_cutout = cyl(cutout_dia / 2, thickness + 1, segs=96, z0=panel_z - thickness - 0.5) | intersect(box(cutout_dia + 2, cutout_flats, thickness + 2, at=(0, 0, panel_z - thickness / 2)))
+panel = _plate | cut(_cutout)
