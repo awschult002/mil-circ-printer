@@ -24,9 +24,16 @@ pins_10 = []
 pins_8 = []
 # @end
 
-def cavity(contact_dia) = cyl((contact_dia + hole_extra + clearance * 0.45) / 2, thickness + 1, segs=20, z0=face_z - thickness - 0.5)
-def printed_pin(contact_dia) = cyl((contact_dia - 0.22 - clearance * 0.35) / 2, pin_len + 0.2, segs=12, z0=face_z - 0.2)
+# Every polygon here is turned half a facet, so none has a corner on the X or Y axis.
+# Contacts sit in rows along those axes, and with corners lined up on a row Forma's cut
+# fails its manifold check for some large inserts at some clearances (25-1 at 0.13 to 0.17,
+# 23-2 at 0.04, 19-45 at 0.11, among others).
+def cavity(contact_dia) = cyl((contact_dia + hole_extra + clearance * 0.45) / 2, thickness + 1, segs=20, z0=face_z - thickness - 0.5) | rot(0, 0, 9)
+def printed_pin(contact_dia) = cyl((contact_dia - 0.22 - clearance * 0.35) / 2, pin_len + 0.2, segs=12, z0=face_z - 0.2) | rot(0, 0, 15)
 
-_disk = cyl(insert_dia / 2 - clearance, thickness, segs=96, z0=face_z - thickness)
+# Turned half of its 3.75-degree facet, its corners fall between the corners of the shell
+# bore (also 96 facets), so its radius is the bore polygon's inner radius: at zero
+# clearance it still fits inside the bore.
+_disk = cyl((insert_dia / 2 - clearance) * cos(pi / 96), thickness, segs=96, z0=face_z - thickness) | rot(0, 0, 1.875)
 _holes = _disk | cut(cavity(0.76), at=cavities_22d) | cut(cavity(1.02), at=cavities_20) | cut(cavity(1.63), at=cavities_16) | cut(cavity(2.39), at=cavities_12) | cut(cavity(3.25), at=cavities_10) | cut(cavity(4.5), at=cavities_8)
 insert = _holes | add(printed_pin(0.76), at=pins_22d) | add(printed_pin(1.02), at=pins_20) | add(printed_pin(1.63), at=pins_16) | add(printed_pin(2.39), at=pins_12) | add(printed_pin(3.25), at=pins_10) | add(printed_pin(4.5), at=pins_8)
