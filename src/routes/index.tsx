@@ -4,7 +4,7 @@ import JSZip from "jszip";
 import { FaceDiagram } from "@/components/face-diagram";
 import { SourcePanel } from "@/components/source-panel";
 import { Viewport } from "@/components/viewport";
-import { exportConnector, exportCoupon, type ConnectorJob } from "@/lib/connector/build-client";
+import { exportConnector, exportCoupon, insertVariant, type ConnectorJob } from "@/lib/connector/build-client";
 import { couponSources, scultaSources, listArrangements, arrangement } from "@/lib/connector/geometry.mjs";
 import { downloadBlob, meshToStl } from "@/lib/connector/stl";
 import { useBench, type BackshellKind, type ShellStyle } from "@/lib/connector/store";
@@ -121,7 +121,8 @@ function Home() {
         };
         const built = await exportConnector(opt);
         for (const part of built) files.push({ filename: part.filename, data: meshToStl(part) });
-        for (const src of scultaSources(opt)) files.push({ filename: src.filename, data: src.code });
+        // The insert script carries the facet counts that built, so it runs unchanged in Sculta.
+        for (const src of scultaSources(opt, await insertVariant(opt))) files.push({ filename: src.filename, data: src.code });
       };
       if (which === "primary" || which === "all") {
         await pushBuild(bench.style, bench.gender, bench.backshell, bench.cableDiameter, pn, bench.showPanel && bench.style !== "plug");

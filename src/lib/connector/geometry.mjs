@@ -136,7 +136,7 @@ const BACKSHELL_LABEL = {
  */
 /**
  * @param {BuildOptions} opt
- * @param {{ cavity_segs: number, pin_segs: number }} [variant] facet counts for the insert
+ * @param {InsertVariant} [variant] facet counts for the insert
  * @returns {PartPlan[]}
  */
 function connectorParts(opt, variant) {
@@ -218,6 +218,8 @@ export function arrangement(id) {
   return /** @type {Record<string, (typeof inserts)[keyof typeof inserts]>} */ (inserts)[id] ?? null;
 }
 
+/** @typedef {{ cavity_segs: number, pin_segs: number }} InsertVariant */
+
 /**
  * Facet counts for the insert cavities and printed pins, in the order the build tries
  * them. The kernel's cut of many cavities, and its union of many pins, sometimes fail the
@@ -238,7 +240,7 @@ export const INSERT_VARIANTS = [
 
 /**
  * @param {BuildOptions} opt
- * @param {{ cavity_segs: number, pin_segs: number }} [variant] insert facet counts; omit for the default
+ * @param {InsertVariant} [variant] insert facet counts; omit for the default
  */
 export function scultaSources(opt, variant) {
   return connectorParts(opt, variant).map((part) => toSource(opt, part));
@@ -406,24 +408,81 @@ function finishSheet(src, raw, opt, spec) {
 }
 
 /**
+ * Which INSERT_VARIANTS index built, for each insert, keyed by its default script. The
+ * download path asks for it after the build, so it does not compile the insert again.
+ * @type {Map<string, number>}
+ */
+const builtInsertVariant = new Map();
+
+/**
+ * The variant indices to try for an insert, the one that built last time first.
+ * @param {string} key
+ */
+function variantOrder(key) {
+  const order = INSERT_VARIANTS.map((_, i) => i);
+  const known = builtInsertVariant.get(key);
+  return known === undefined ? order : [known, ...order.filter((i) => i !== known)];
+}
+
+/**
  * @param {PartPlan} part
  * @param {string} name
  * @param {boolean} draw
  * @param {AbortSignal} [signal]
  */
 async function evalWithRetries(part, name, draw, signal) {
-  if (part.id !== "insert") return evalPart(partScript(part.script, part.params), name, draw);
+  const base = partScript(part.script, part.params);
+  if (part.id !== "insert") return evalPart(base, name, draw);
   let failure;
-  for (const variant of INSERT_VARIANTS) {
+  for (const i of variantOrder(base)) {
     aborted(signal);
     try {
-      return await evalPart(partScript(part.script, { ...part.params, ...variant }), name, draw);
+      const made = await evalPart(partScript(part.script, { ...part.params, ...INSERT_VARIANTS[i] }), name, draw);
+      builtInsertVariant.set(base, i);
+      return made;
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") throw err;
       failure ??= err;
     }
   }
   throw failure;
+}
+
+/**
+ * The first insert variant whose script the kernel accepts, or undefined if none is.
+ * Compiles only, and not at all for an insert that has already been built.
+ * @param {BuildOptions} opt
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<InsertVariant | undefined>}
+ */
+export async function insertVariantFor(opt, signal) {
+  const part = connectorParts(opt).find((p) => p.id === "insert");
+  if (!part) return undefined;
+  const base = partScript(part.script, part.params);
+  for (const i of variantOrder(base)) {
+    aborted(signal);
+    const code = partScript(part.script, { ...part.params, ...INSERT_VARIANTS[i] });
+    try {
+      await withSession((session) => {
+        session.eval(code, { strict: true });
+      });
+      builtInsertVariant.set(base, i);
+      return INSERT_VARIANTS[i];
+    } catch {
+      // try the next variant
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Like scultaSources, but the insert is written with the facet counts that actually
+ * build, so the script runs unchanged in Sculta. If no variant builds, the default one.
+ * @param {BuildOptions} opt
+ * @param {AbortSignal} [signal]
+ */
+export async function resolveSources(opt, signal) {
+  return scultaSources(opt, await insertVariantFor(opt, signal));
 }
 
 /**

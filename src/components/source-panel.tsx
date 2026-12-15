@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import JSZip from "jszip";
 import { couponSources, scultaSources } from "@/lib/connector/geometry.mjs";
 import { downloadBlob } from "@/lib/connector/stl";
-import type { ConnectorJob } from "@/lib/connector/build-client";
+import { insertVariant, type ConnectorJob, type InsertVariant } from "@/lib/connector/build-client";
 
 interface ScultaScript {
   id: string;
@@ -49,16 +49,34 @@ export function SourcePanel({
   mate: ConnectorJob;
   showMate: boolean;
 }) {
+  // The insert is shown with the facet counts that build. Until the worker answers, the default.
+  const [variants, setVariants] = useState<{ yours?: InsertVariant; mate?: InsertVariant }>({});
+  useEffect(() => {
+    let live = true;
+    setVariants({});
+    insertVariant(primary)
+      .then((v) => live && setVariants((cur) => ({ ...cur, yours: v })))
+      .catch(() => {});
+    if (showMate) {
+      insertVariant(mate)
+        .then((v) => live && setVariants((cur) => ({ ...cur, mate: v })))
+        .catch(() => {});
+    }
+    return () => {
+      live = false;
+    };
+  }, [primary, mate, showMate]);
+
   const groups = useMemo(() => {
-    const next = [{ id: "yours", label: "This half", parts: scultaSources(primary) as ScultaScript[] }];
-    if (showMate) next.push({ id: "mate", label: "Mating half", parts: scultaSources(mate) as ScultaScript[] });
+    const next = [{ id: "yours", label: "This half", parts: scultaSources(primary, variants.yours) as ScultaScript[] }];
+    if (showMate) next.push({ id: "mate", label: "Mating half", parts: scultaSources(mate, variants.mate) as ScultaScript[] });
     next.push({
       id: "coupon",
       label: "Thread coupon",
       parts: couponSources({ size: primary.size, clearance: primary.clearance, pn: primary.pn }) as ScultaScript[],
     });
     return next;
-  }, [primary, mate, showMate]);
+  }, [primary, mate, showMate, variants]);
 
   const [groupId, setGroupId] = useState("yours");
   const [partId, setPartId] = useState("shell");

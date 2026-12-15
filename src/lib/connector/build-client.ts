@@ -38,10 +38,16 @@ export interface DrawingSheet {
 }
 
 type Channel = "preview" | "export";
-type Kind = "connector" | "coupon" | "draw";
+type Kind = "connector" | "coupon" | "draw" | "variant";
+
+/** Facet counts of an insert script the kernel accepts. */
+export interface InsertVariant {
+  cavity_segs: number;
+  pin_segs: number;
+}
 
 interface Waiter {
-  resolve: (parts: BuiltPart[]) => void;
+  resolve: (parts: BuiltPart[], variant?: InsertVariant | null) => void;
   reject: (err: Error) => void;
   onSheet?: (sheet: DrawingSheet) => void;
 }
@@ -64,6 +70,7 @@ function getWorker() {
       type: string;
       job: number;
       parts?: BuiltPart[];
+      variant?: InsertVariant | null;
       sheet?: DrawingSheet;
       message?: string;
     };
@@ -74,7 +81,7 @@ function getWorker() {
       return;
     }
     waiters.delete(msg.job);
-    if (msg.type === "result" && msg.parts) waiter.resolve(msg.parts);
+    if (msg.type === "result" && msg.parts) waiter.resolve(msg.parts, msg.variant);
     else if (msg.type === "cancelled") {
       const err = new Error("cancelled");
       err.name = "AbortError";
@@ -119,6 +126,18 @@ export function exportConnector(opt: ConnectorJob) {
 
 export function exportCoupon(opt: { size: number; clearance: number; pn: string }) {
   return request("coupon", opt, "export");
+}
+
+/**
+ * The insert facet counts that build for this connector, so a downloaded script runs
+ * unchanged. Undefined if none builds. The worker remembers an insert it has already built.
+ */
+export function insertVariant(opt: ConnectorJob) {
+  const job = ++seq;
+  return new Promise<InsertVariant | undefined>((resolve, reject) => {
+    waiters.set(job, { resolve: (_parts, variant) => resolve(variant ?? undefined), reject });
+    getWorker().postMessage({ job, kind: "variant", channel: "export", epoch: 0, opt });
+  });
 }
 
 /** Drawings from the same compile that builds the solid. Streams one sheet per part. */
