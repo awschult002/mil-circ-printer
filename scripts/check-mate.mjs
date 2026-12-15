@@ -1,9 +1,9 @@
 // Mates a plug with each receptacle style and measures how much the parts overlap.
 // The plug is turned half a turn about Y, as in the viewer, with its shoulder on the
 // receptacle's mating face (Z = 0 in both frames). For each pair of parts it prints the
-// volume they share (Forma `intersect`) and, when they do not overlap, the smallest gap
-// (Forma `clearance`). Parts that only touch, like the plug shoulder on the receptacle face,
-// share no volume; neither do faces that rest on each other, though Forma can return a
+// volume they share (Sculta `intersect`) and, when they do not overlap, the smallest gap
+// (Sculta `clearance`). Parts that only touch, like the plug shoulder on the receptacle face,
+// share no volume; neither do faces that rest on each other, though Sculta can return a
 // sliver a few ten-thousandths of a millimeter thick there, which counts as contact.
 // Fails if any pair shares more than 0.001 mm^3 at a print clearance above zero. At zero
 // clearance the parts are line to line by design, so overlaps there are only reported.
@@ -13,10 +13,10 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir, availableParallelism } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { formaSources, listArrangements } from "../src/lib/connector/geometry.mjs";
+import { scultaSources, listArrangements } from "../src/lib/connector/geometry.mjs";
 
 const run = promisify(execFile);
-const FORMA = join(import.meta.dirname, "../node_modules/forma-3d/bin/forma.mjs");
+const SCULTA = join(import.meta.dirname, "../node_modules/sculta-3d/bin/sculta.mjs");
 const SIZES = process.argv.length > 2 ? process.argv.slice(2).map(Number) : [9, 11, 13, 15, 17, 19, 21, 23, 25];
 const CLEARANCES = [0, 0.18, 0.4];
 const RECEPTACLES = ["wall", "jam"];
@@ -39,8 +39,8 @@ function mateScript(size, style, clearance) {
   // The arrangement with the most contacts has the most pins to land in sockets.
   const arrangementId = listArrangements(size).sort((a, b) => b.count - a.count)[0].id;
   const base = { size, arrangementId, keying: "N", clearance, backshell: "none", cableDiameter: 8, printedPins: true, slotted: false, panel: false, pn: "mate" };
-  const plug = formaSources({ ...base, style: "plug", gender: "P" });
-  const receptacle = formaSources({ ...base, style, gender: "S" });
+  const plug = scultaSources({ ...base, style: "plug", gender: "P" });
+  const receptacle = scultaSources({ ...base, style, gender: "S" });
   const code = (sources, id) => sources.find((s) => s.id === id).code;
   // Each part script ends with a part named after its id. Rename it before the next script
   // reuses the name. Scalars carry over, but every script sets its own parameters first.
@@ -54,13 +54,13 @@ function mateScript(size, style, clearance) {
 
 async function check(dir, { size, style, clearance }) {
   const name = `${size} plug + ${style} @ ${clearance}`;
-  const file = join(dir, `${size}-${style}-${clearance}.forma`);
+  const file = join(dir, `${size}-${style}-${clearance}.sculta`);
   writeFileSync(file, mateScript(size, style, clearance));
   let result;
   try {
-    result = JSON.parse((await run(process.execPath, [FORMA, "eval", "--no-strict", "--json", file], { maxBuffer: 1 << 28 })).stdout);
+    result = JSON.parse((await run(process.execPath, [SCULTA, "eval", "--no-strict", "--json", file], { maxBuffer: 1 << 28 })).stdout);
   } catch (err) {
-    // A shared volume of zero is an empty solid, which Forma reports as an error.
+    // A shared volume of zero is an empty solid, which Sculta reports as an error.
     result = err.stdout ? JSON.parse(err.stdout) : { error: String(err) };
   }
   if (!result.parts) return { name, ok: false, detail: result.error };
@@ -77,7 +77,7 @@ async function check(dir, { size, style, clearance }) {
   return { name, ok, detail, pairs };
 }
 
-const dir = mkdtempSync(join(tmpdir(), "forma-mate-"));
+const dir = mkdtempSync(join(tmpdir(), "sculta-mate-"));
 const jobs = SIZES.flatMap((size) => RECEPTACLES.flatMap((style) => CLEARANCES.map((clearance) => ({ size, style, clearance }))));
 const results = [];
 const workers = Array.from({ length: Math.max(1, availableParallelism() - 1) }, async () => {

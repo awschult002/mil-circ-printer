@@ -1,15 +1,15 @@
 // Connector solids for Mil Circ Printer.
-// Built with Forma (GPL-3.0-or-later, unmodified wasm). This file is free
-// software under the same license so it can be combined with Forma.
-// No warranty. See /vendor/forma/LICENSE and /vendor/forma/NOTICE.
+// Built with Sculta, formerly Forma (GPL-3.0-or-later, unmodified wasm).
+// This file is free software under the same license so it can be combined
+// with Sculta. No warranty. See /vendor/sculta/LICENSE and /vendor/sculta/NOTICE.
 //
-// The geometry lives in one parametric Forma script per part, in src/forma/parts.
+// The geometry lives in one parametric Sculta script per part, in src/sculta/parts.
 // part-params.ts turns the size tables into each script's parameters; this file
 // picks the parts for a build, runs them and hands back meshes and drawings.
 
 import inserts from "../../data/inserts.json" with { type: "json" };
 import { shellSpec } from "./spec.ts";
-import { withSession } from "./forma-engine.mjs";
+import { withSession } from "./sculta-engine.mjs";
 import {
   CLAMP,
   backshellParams,
@@ -57,7 +57,7 @@ import {
  */
 function parseStl(buf) {
   const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-  if (bytes.byteLength < 84) throw new Error("Forma returned an empty mesh");
+  if (bytes.byteLength < 84) throw new Error("Sculta returned an empty mesh");
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const tris = dv.getUint32(80, true);
   const map = new Map();
@@ -81,7 +81,7 @@ function parseStl(buf) {
       indices[i * 3 + k] = idx;
     }
   }
-  if (!verts.length) throw new Error("Forma returned an empty mesh");
+  if (!verts.length) throw new Error("Sculta returned an empty mesh");
   return { positions: Float32Array.from(verts), indices };
 }
 
@@ -132,13 +132,14 @@ const BACKSHELL_LABEL = {
 
 /**
  * The parts of one connector half, in build order. `id` is the part name the script
- * ends with and the role the viewer uses; `script` is the file in src/forma/parts.
+ * ends with and the role the viewer uses; `script` is the file in src/sculta/parts.
  */
 /**
  * @param {BuildOptions} opt
+ * @param {InsertVariant} [variant] facet counts for the insert
  * @returns {PartPlan[]}
  */
-function connectorParts(opt) {
+function connectorParts(opt, variant) {
   const list = [];
   if (opt.style === "plug") {
     list.push({ id: "shell", label: "Plug shell", file: "shell", script: "plug-shell", params: plugShellParams(/** @type {SizedOptions} */ (/** @type {unknown} */ (opt))) });
@@ -154,7 +155,10 @@ function connectorParts(opt) {
     label: opt.gender === "P" ? "Pin insert" : "Socket insert",
     file: "insert",
     script: "insert",
-    params: insertParams(/** @type {SizedOptions} */ (/** @type {unknown} */ (opt))),
+    params: {
+      ...insertParams(/** @type {SizedOptions} */ (/** @type {unknown} */ (opt))),
+      ...(variant ?? {}),
+    },
   });
   if (opt.backshell !== "none") {
     list.push({
@@ -194,7 +198,7 @@ function couponParts(opt) {
  * @param {PartPlan} part
  */
 function toSource(opt, part) {
-  return { id: part.id, label: part.label, filename: `${opt.pn}-${part.file}.forma`, code: partScript(part.script, part.params) };
+  return { id: part.id, label: part.label, filename: `${opt.pn}-${part.file}.sculta`, code: partScript(part.script, part.params) };
 }
 
 /** @param {number} size */
@@ -214,9 +218,32 @@ export function arrangement(id) {
   return /** @type {Record<string, (typeof inserts)[keyof typeof inserts]>} */ (inserts)[id] ?? null;
 }
 
-/** @param {BuildOptions} opt */
-export function formaSources(opt) {
-  return connectorParts(opt).map((part) => toSource(opt, part));
+/** @typedef {{ cavity_segs: number, pin_segs: number }} InsertVariant */
+
+/**
+ * Facet counts for the insert cavities and printed pins, in the order the build tries
+ * them. The kernel's cut of many cavities, and its union of many pins, sometimes fail the
+ * manifold check, and which counts fail depends on the arrangement and clearance, so a
+ * rejected variant is followed by the next one. The first is the default in insert.sculta.
+ */
+export const INSERT_VARIANTS = [
+  { cavity_segs: 20, pin_segs: 12 },
+  { cavity_segs: 24, pin_segs: 12 },
+  { cavity_segs: 18, pin_segs: 12 },
+  { cavity_segs: 22, pin_segs: 12 },
+  { cavity_segs: 32, pin_segs: 12 },
+  { cavity_segs: 20, pin_segs: 16 },
+  { cavity_segs: 20, pin_segs: 10 },
+  { cavity_segs: 20, pin_segs: 14 },
+  { cavity_segs: 20, pin_segs: 8 },
+];
+
+/**
+ * @param {BuildOptions} opt
+ * @param {InsertVariant} [variant] insert facet counts; omit for the default
+ */
+export function scultaSources(opt, variant) {
+  return connectorParts(opt, variant).map((part) => toSource(opt, part));
 }
 
 /** @param {unknown} value */
@@ -381,6 +408,84 @@ function finishSheet(src, raw, opt, spec) {
 }
 
 /**
+ * Which INSERT_VARIANTS index built, for each insert, keyed by its default script. The
+ * download path asks for it after the build, so it does not compile the insert again.
+ * @type {Map<string, number>}
+ */
+const builtInsertVariant = new Map();
+
+/**
+ * The variant indices to try for an insert, the one that built last time first.
+ * @param {string} key
+ */
+function variantOrder(key) {
+  const order = INSERT_VARIANTS.map((_, i) => i);
+  const known = builtInsertVariant.get(key);
+  return known === undefined ? order : [known, ...order.filter((i) => i !== known)];
+}
+
+/**
+ * @param {PartPlan} part
+ * @param {string} name
+ * @param {boolean} draw
+ * @param {AbortSignal} [signal]
+ */
+async function evalWithRetries(part, name, draw, signal) {
+  const base = partScript(part.script, part.params);
+  if (part.id !== "insert") return evalPart(base, name, draw);
+  let failure;
+  for (const i of variantOrder(base)) {
+    aborted(signal);
+    try {
+      const made = await evalPart(partScript(part.script, { ...part.params, ...INSERT_VARIANTS[i] }), name, draw);
+      builtInsertVariant.set(base, i);
+      return made;
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") throw err;
+      failure ??= err;
+    }
+  }
+  throw failure;
+}
+
+/**
+ * The first insert variant whose script the kernel accepts, or undefined if none is.
+ * Compiles only, and not at all for an insert that has already been built.
+ * @param {BuildOptions} opt
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<InsertVariant | undefined>}
+ */
+export async function insertVariantFor(opt, signal) {
+  const part = connectorParts(opt).find((p) => p.id === "insert");
+  if (!part) return undefined;
+  const base = partScript(part.script, part.params);
+  for (const i of variantOrder(base)) {
+    aborted(signal);
+    const code = partScript(part.script, { ...part.params, ...INSERT_VARIANTS[i] });
+    try {
+      await withSession((session) => {
+        session.eval(code, { strict: true });
+      });
+      builtInsertVariant.set(base, i);
+      return INSERT_VARIANTS[i];
+    } catch {
+      // try the next variant
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Like scultaSources, but the insert is written with the facet counts that actually
+ * build, so the script runs unchanged in Sculta. If no variant builds, the default one.
+ * @param {BuildOptions} opt
+ * @param {AbortSignal} [signal]
+ */
+export async function resolveSources(opt, signal) {
+  return scultaSources(opt, await insertVariantFor(opt, signal));
+}
+
+/**
  * Runs each part script. With hooks.draw it sends drawing sheets instead of meshes.
  * @param {BuildOptions} opt
  * @param {PartPlan[]} list
@@ -395,8 +500,7 @@ async function buildParts(opt, list, partName, signal, hooks) {
   const parts = [];
   for (const part of list) {
     aborted(signal);
-    const code = partScript(part.script, part.params);
-    const made = await evalPart(code, partName(part), draw);
+    const made = await evalWithRetries(part, partName(part), draw, signal);
     aborted(signal);
     const filename = `${opt.pn}-${part.file}`;
     if (draw) {

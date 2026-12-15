@@ -1,8 +1,8 @@
-import { buildConnector, buildCoupon, drawConnector } from "./geometry.mjs";
+import { buildConnector, buildCoupon, drawConnector, insertVariantFor } from "./geometry.mjs";
 
 interface Job {
   job: number;
-  kind: "connector" | "coupon" | "draw";
+  kind: "connector" | "coupon" | "draw" | "variant";
   channel: "preview" | "export";
   epoch: number;
   cancelOnly?: boolean;
@@ -68,6 +68,11 @@ async function pump() {
       const ac = new AbortController();
       if (!fromExport) active = ac;
       try {
+        if (msg.kind === "variant") {
+          const variant = await insertVariantFor(msg.opt as unknown as import("./geometry.mjs").BuildOptions, ac.signal);
+          scope.postMessage({ type: "result", job: msg.job, parts: [], variant: variant ?? null });
+          continue;
+        }
         if (msg.kind === "draw") {
           await drawConnector(msg.opt as unknown as import("./geometry.mjs").BuildOptions, ac.signal, (sheet: object) => {
             if (ac.signal.aborted) return;

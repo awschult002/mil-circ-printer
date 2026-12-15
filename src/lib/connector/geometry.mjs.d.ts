@@ -40,19 +40,29 @@ export function buildConnector(opt: BuildOptions, signal?: AbortSignal): Promise
   spec: import("./spec").ShellSpec;
   parts: MeshPart[];
 }>;
-export interface FormaSource {
+export interface ScultaSource {
   id: string;
   label: string;
   filename: string;
   code: string;
 }
 
-export function formaSources(opt: BuildOptions): FormaSource[];
+export interface InsertVariant {
+  cavity_segs: number;
+  pin_segs: number;
+}
+/** Facet counts the build tries for the insert cavities and pins, in order. */
+export const INSERT_VARIANTS: InsertVariant[];
+export function scultaSources(opt: BuildOptions, variant?: InsertVariant): ScultaSource[];
+/** The first insert variant the kernel accepts for this build, or undefined if none is. */
+export function insertVariantFor(opt: BuildOptions, signal?: AbortSignal): Promise<InsertVariant | undefined>;
+/** scultaSources with the insert written in the variant that builds, so it runs unchanged. */
+export function resolveSources(opt: BuildOptions, signal?: AbortSignal): Promise<ScultaSource[]>;
 export function couponSources(opt: {
   size: number;
   clearance: number;
   pn: string;
-}): FormaSource[];
+}): ScultaSource[];
 export function buildCoupon(opt: {
   size: number;
   clearance: number;

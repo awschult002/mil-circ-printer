@@ -17,4 +17,6 @@ _r_pitch = jam_major / 2 - 0.3248 + clearance
 _r_major = jam_major / 2 + clearance
 _bore = cyl(_r_minor, nut_top - nut_bottom + 3, segs=96, z0=nut_bottom - 1.5)
 _groove = single_internal_groove(_r_minor, _r_pitch, _r_major, 1, nut_bottom - 0.5, nut_top + 0.5)
-jamnut = _hex | cut(_bore) | cut(_groove)
+# The groove is cut before the bore. The other order leaves a self-intersecting face where
+# the groove leaves the front face (Sculta 0.4.6 rejects it at size 15, every clearance).
+jamnut = _hex | cut(_groove) | cut(_bore)

@@ -59,8 +59,12 @@ _jam_bottom = _flange_top - 0.1
 _jam_top = 0 - jam_thread_top + 0.1
 _flat_z = _flange_top + _jam_len / 2
 _flats = box(jam_major + 4, jam_major, _jam_len + 2, at=(0, jam_flat / 2 + jam_major / 2, _flat_z)) | add(box(jam_major + 4, jam_major, _jam_len + 2, at=(0, 0 - jam_flat / 2 - jam_major / 2, _flat_z)))
-_jam_core = cyl(_jam_root, _jam_top - _jam_bottom, segs=96, z0=_jam_bottom) | cut(_flats)
-_jam = _jam_core | add(single_external_tooth(_jam_root, _jam_pitch, _jam_crest, 1, _jam_bottom, _jam_top) | cut(_flats))
+# The tooth is cut 0.02 mm deeper than the core, and the core has 128 facets, so the two
+# never share a flat face or an edge. With shared flats Sculta 0.4.6 finds a non-manifold
+# vertex at some sizes and clearances (23 at 0, 0.17; 17 at 0.03; 19 at 0.06, 0.08; 25 at 0.35).
+_tooth_flats = box(jam_major + 4, jam_major, _jam_len + 2, at=(0, jam_flat / 2 + jam_major / 2 - 0.02, _flat_z)) | add(box(jam_major + 4, jam_major, _jam_len + 2, at=(0, 0 - jam_flat / 2 - jam_major / 2 + 0.02, _flat_z)))
+_jam_core = cyl(_jam_root, _jam_top - _jam_bottom, segs=128, z0=_jam_bottom) | cut(_flats)
+_jam = _jam_core | add(single_external_tooth(_jam_root, _jam_pitch, _jam_crest, 1, _jam_bottom, _jam_top) | cut(_tooth_flats))
 _flange = cyl(flange_dia / 2, flange_t, segs=96, z0=_flange_bottom)
 _rear = cyl(_r_rear, _flange_bottom - _rear_end - acc_len + 0.2, segs=96, z0=_rear_end + acc_len - 0.1)
 _acc = metric_male(acc_major - 2 * clearance, 1, acc_len, _rear_end)

@@ -41,4 +41,7 @@ _grip = box(1.15, 2.6, _len * 0.7, at=(_r_outer - 0.2, 0, _back + _len / 2)) | r
 # The ring is closed at the back so the lip is part of it; the bores open it up again.
 _solid = cyl(_r_outer, _len, segs=96, z0=_back)
 _thread_bore = cyl(_r_minor, nut_front + 0.5, segs=96, z0=0)
-nut = _solid | cut(_lip_bore) | cut(_shoulder_room) | cut(_thread_bore) | cut(_grooves) | cut(_grip)
+# The thread bore and grooves are one cutter. Cut one after the other, they leave a
+# non-manifold vertex on the front face at some sizes and clearances (Sculta 0.4.6: size 9
+# at 0.09 bore first, size 19 at 0.35 grooves first).
+nut = _solid | cut(_lip_bore) | cut(_shoulder_room) | cut(_thread_bore | add(_grooves)) | cut(_grip)

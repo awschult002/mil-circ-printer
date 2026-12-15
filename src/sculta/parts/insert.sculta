@@ -10,6 +10,8 @@ thickness = 3.6
 face_z = -8.5        # insert face in the shell frame
 hole_extra = 0.32    # cavity over the contact diameter: 0.32 pin, 0.55 socket
 pin_len = 1.35       # printed pin length out of the face
+cavity_segs = 20     # facets per cavity; the app tries other counts if the kernel rejects a cut
+pin_segs = 12        # facets per printed pin, likewise
 cavities_22d = []
 cavities_20 = [(0, 0, 0)]
 cavities_16 = []
@@ -25,11 +27,13 @@ pins_8 = []
 # @end
 
 # The cavities and pins are turned half a facet, so none has a corner on the X or Y axis.
-# Contacts sit in rows along those axes, and with corners lined up on a row Forma's cut
+# Contacts sit in rows along those axes, and with corners lined up on a row the kernel's cut
 # fails its manifold check for some large inserts at some clearances (25-1 at 0.13 to 0.17,
 # 23-2 at 0.04, 19-45 at 0.11, among others).
-def cavity(contact_dia) = cyl((contact_dia + hole_extra + clearance * 0.45) / 2, thickness + 1, segs=20, z0=face_z - thickness - 0.5) | rot(0, 0, 9)
-def printed_pin(contact_dia) = cyl((contact_dia - 0.22 - clearance * 0.35) / 2, pin_len + 0.2, segs=12, z0=face_z - 0.2) | rot(0, 0, 15)
+# Sculta 0.4.6 rejects a few more of these cuts, and a different facet count fixes one while
+# breaking another, so geometry.mjs retries the build with the counts in INSERT_VARIANTS (cavity_segs, pin_segs).
+def cavity(contact_dia) = cyl((contact_dia + hole_extra + clearance * 0.45) / 2, thickness + 1, segs=cavity_segs, z0=face_z - thickness - 0.5) | rot(0, 0, 9)
+def printed_pin(contact_dia) = cyl((contact_dia - 0.22 - clearance * 0.35) / 2, pin_len + 0.2, segs=pin_segs, z0=face_z - 0.2) | rot(0, 0, 15)
 
 # 128 facets, so the disk's corners do not line up with the shell bore's 96. Its radius is
 # the bore polygon's inner radius, so at zero clearance it still fits inside the bore.

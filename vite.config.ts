@@ -12,6 +12,26 @@ import { grokPwaPlugin } from "./scripts/grok-pwa-plugin.mjs";
 import { appEnvPlugin } from "./scripts/app-env-plugin.mjs";
 import { isMigrationFile } from "./scripts/migration-plan.mjs";
 
+/**
+ * sculta-3d/edge falls back to `new URL("../wasm/sculta.wasm", import.meta.url)`
+ * when it is given no wasm. The app always passes the bytes it fetched from
+ * /vendor/sculta/sculta.wasm (src/lib/connector/sculta-engine.mjs), but Vite
+ * still emits that fallback as a second, hashed copy under assets/. Point the
+ * fallback at the served copy instead so the build ships the wasm once.
+ */
+function scultaSingleWasmPlugin(): Plugin {
+  const from = 'new URL("../wasm/sculta.wasm", import.meta.url)';
+  return {
+    name: "sculta-single-wasm",
+    enforce: "pre",
+    transform(code, id) {
+      if (!/[\\/]sculta-3d[\\/]lib[\\/]edge\.mjs$/.test(id.split("?")[0])) return null;
+      if (!code.includes(from)) this.error(`sculta-3d/edge no longer contains ${from}; update scultaSingleWasmPlugin`);
+      return { code: code.replace(from, 'new URL("/vendor/sculta/sculta.wasm", self.location.href)'), map: null };
+    },
+  };
+}
+
 /** The files `src/lib/db.ts` globs — same directory, same non-recursive scope. */
 function hasGlobbedMigrations(root: string): boolean {
   try {
@@ -157,7 +177,10 @@ export default defineConfig(({ command, isPreview }) => ({
     strictPort: true,
   },
   resolve: { tsconfigPaths: true },
+  // The connector build worker bundles sculta-3d too.
+  worker: { plugins: () => [scultaSingleWasmPlugin()] },
   plugins: [
+    scultaSingleWasmPlugin(),
     pgliteBootstrapPlugin(),
     // Before tanstackStart so /auth/popup never falls through to the SPA.
     authPopupPlugin(),
@@ -168,7 +191,7 @@ export default defineConfig(({ command, isPreview }) => ({
     tailwindcss(),
     // Prerender the app's pages so the production output has static HTML
     // (index.html per route) and can be served by a static host. crawlLinks is
-    // off because the crawler would follow the /vendor/forma/LICENSE link and fail.
+    // off because the crawler would follow the /vendor/sculta/LICENSE link and fail.
     tanstackStart({
       prerender: { enabled: true, crawlLinks: false },
       pages: ["/", "/drawings", "/guide", "/guide/shells", "/guide/inserts", "/guide/backshells"].map(

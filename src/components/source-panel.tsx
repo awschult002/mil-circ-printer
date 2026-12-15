@@ -1,11 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import JSZip from "jszip";
-import { couponSources, formaSources } from "@/lib/connector/geometry.mjs";
+import { couponSources, scultaSources } from "@/lib/connector/geometry.mjs";
 import { downloadBlob } from "@/lib/connector/stl";
-import type { ConnectorJob } from "@/lib/connector/build-client";
+import { insertVariant, type ConnectorJob, type InsertVariant } from "@/lib/connector/build-client";
 
-interface FormaScript {
+interface ScultaScript {
   id: string;
   label: string;
   filename: string;
@@ -49,16 +49,34 @@ export function SourcePanel({
   mate: ConnectorJob;
   showMate: boolean;
 }) {
+  // The insert is shown with the facet counts that build. Until the worker answers, the default.
+  const [variants, setVariants] = useState<{ yours?: InsertVariant; mate?: InsertVariant }>({});
+  useEffect(() => {
+    let live = true;
+    setVariants({});
+    insertVariant(primary)
+      .then((v) => live && setVariants((cur) => ({ ...cur, yours: v })))
+      .catch(() => {});
+    if (showMate) {
+      insertVariant(mate)
+        .then((v) => live && setVariants((cur) => ({ ...cur, mate: v })))
+        .catch(() => {});
+    }
+    return () => {
+      live = false;
+    };
+  }, [primary, mate, showMate]);
+
   const groups = useMemo(() => {
-    const next = [{ id: "yours", label: "This half", parts: formaSources(primary) as FormaScript[] }];
-    if (showMate) next.push({ id: "mate", label: "Mating half", parts: formaSources(mate) as FormaScript[] });
+    const next = [{ id: "yours", label: "This half", parts: scultaSources(primary, variants.yours) as ScultaScript[] }];
+    if (showMate) next.push({ id: "mate", label: "Mating half", parts: scultaSources(mate, variants.mate) as ScultaScript[] });
     next.push({
       id: "coupon",
       label: "Thread coupon",
-      parts: couponSources({ size: primary.size, clearance: primary.clearance, pn: primary.pn }) as FormaScript[],
+      parts: couponSources({ size: primary.size, clearance: primary.clearance, pn: primary.pn }) as ScultaScript[],
     });
     return next;
-  }, [primary, mate, showMate]);
+  }, [primary, mate, showMate, variants]);
 
   const [groupId, setGroupId] = useState("yours");
   const [partId, setPartId] = useState("shell");
@@ -100,17 +118,17 @@ export function SourcePanel({
       for (const src of g.parts) zip.file(src.filename, src.code);
     }
     const blob = await zip.generateAsync({ type: "blob" });
-    downloadBlob(`${primary.pn}-forma.zip`, blob);
+    downloadBlob(`${primary.pn}-sculta.zip`, blob);
   }
 
   return (
     <section className="source-panel">
       <div className="source-head">
         <div>
-          <h2>Forma pipeline</h2>
+          <h2>Sculta pipeline</h2>
           <p className="fine">
             Each solid is one script. Highlighted lines are the parameters. Change those, leave the rest, and paste
-            the script into Forma, or download it next to the STL. Contact coordinates and key angles stay as
+            the script into Sculta, or download it next to the STL. Contact coordinates and key angles stay as
             published data. The <Link to="/drawings">drawing sheet</Link> for each solid comes from that same compile.
           </p>
         </div>
@@ -165,7 +183,7 @@ export function SourcePanel({
           {copied ? "Copied" : "Copy script"}
         </button>
         <button type="button" onClick={downloadOne}>
-          Download .forma
+          Download .sculta
         </button>
       </div>
     </section>
