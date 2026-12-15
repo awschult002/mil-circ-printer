@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { cancelPreview, nextPreviewEpoch, previewConnector } from "@/lib/connector/build-client";
 import { FINISHES, partNumber } from "@/lib/connector/spec";
 import { useBench } from "@/lib/connector/store";
@@ -11,20 +12,56 @@ interface MeshPart {
   indices: Uint32Array;
 }
 
+// CAD look: neutral gray-blue metal, darker for the non-metal insert and panel.
+const CAD_METAL = 0x9aa7b4;
 const ROLE_COLOR: Record<string, number> = {
-  nut: 0x8e9498,
-  insert: 0x24302b,
-  backshell: 0x3e4650,
-  jamnut: 0x9aa1a6,
-  panel: 0x2c3338,
+  insert: 0x4b525a,
+  panel: 0x6f7880,
 };
+
+/** Crease angle: faces meeting at more than this get a hard edge, flatter ones stay smooth. */
+const CREASE_ANGLE = THREE.MathUtils.degToRad(30);
+const EDGE_COLOR = 0x1b2128;
 
 function toGeometry(part: MeshPart) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(part.positions, 3));
   geo.setIndex(new THREE.BufferAttribute(part.indices, 1));
-  geo.computeVertexNormals();
-  return geo;
+  // Smooth normals within a face, split at sharp edges, so planar faces read flat.
+  return toCreasedNormals(geo, CREASE_ANGLE);
+}
+
+/** A shaded solid with dark feature edges drawn over it. */
+function cadPart(part: MeshPart, color: THREE.ColorRepresentation) {
+  const geometry = toGeometry(part);
+  const material = new THREE.MeshStandardMaterial({
+    color,
+    metalness: 0.05,
+    roughness: 0.72,
+    // Push the surface back a hair so the edge lines on it do not z-fight.
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  const edges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(geometry, THREE.MathUtils.radToDeg(CREASE_ANGLE)),
+    new THREE.LineBasicMaterial({ color: EDGE_COLOR }),
+  );
+  mesh.add(edges);
+  mesh.userData.role = part.id;
+  mesh.name = part.id;
+  return mesh;
+}
+
+function disposePart(object: THREE.Object3D) {
+  object.traverse((child) => {
+    const drawable = child as THREE.Mesh | THREE.LineSegments;
+    drawable.geometry?.dispose();
+    const mat = drawable.material;
+    if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+    else mat?.dispose();
+  });
 }
 
 function framePair(api: {
@@ -116,16 +153,14 @@ export function Viewport() {
       userOrbit.current = true;
     });
 
-    scene.add(new THREE.AmbientLight(0xd7ddd4, 0.62));
-    const key = new THREE.DirectionalLight(0xf4f1ea, 2.2);
-    key.position.set(40, 60, 30);
-    scene.add(key);
-    const fill = new THREE.DirectionalLight(0x9eb0b6, 0.85);
-    fill.position.set(-40, 16, -30);
-    scene.add(fill);
-    const rim = new THREE.DirectionalLight(0xc8d0c4, 0.45);
-    rim.position.set(10, -20, -50);
-    scene.add(rim);
+    // Neutral CAD lighting that follows the view: the lights ride on the camera.
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x6b7280, 1.1));
+    const key = new THREE.DirectionalLight(0xffffff, 1.6);
+    key.position.set(0.6, 0.8, 1);
+    const fill = new THREE.DirectionalLight(0xffffff, 0.6);
+    fill.position.set(-0.8, -0.3, 0.6);
+    camera.add(key, fill);
+    scene.add(camera);
     const grid = new THREE.GridHelper(220, 22, 0x2a3034, 0x1c2124);
     grid.position.y = -28;
     scene.add(grid);
@@ -245,35 +280,25 @@ export function Viewport() {
         const shellColor = new THREE.Color(FINISHES.find((f) => f.id === finish)?.color ?? "#8d9070");
         const fill = (group: THREE.Group, parts: MeshPart[], mateSide: boolean) => {
           for (const child of [...group.children]) {
-            const mesh = child as THREE.Mesh;
-            mesh.geometry?.dispose();
-            const mat = mesh.material;
-            if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
-            else mat?.dispose();
+            disposePart(child);
             group.remove(child);
           }
           for (const part of parts) {
-            const color =
-              part.id === "shell"
-                ? shellColor.clone()
-                : new THREE.Color(ROLE_COLOR[part.id] ?? 0x888888);
+            const color = new THREE.Color(ROLE_COLOR[part.id] ?? CAD_METAL);
+            // The finish class still tells the shells apart, as a light tint of the CAD gray-blue.
+            if (part.id === "shell") color.lerp(shellColor, 0.3);
             if (mateSide && part.id === "shell") color.offsetHSL(0, 0, -0.06);
-            const mat = new THREE.MeshStandardMaterial({
-              color,
-              metalness: part.id === "insert" ? 0.04 : 0.42,
-              roughness: part.id === "insert" ? 0.72 : 0.38,
-            });
-            const mesh = new THREE.Mesh(toGeometry(part), mat);
-            mesh.userData.role = part.id;
-            mesh.name = part.id;
-            group.add(mesh);
+            group.add(cadPart(part, color));
           }
         };
         fill(api.primary, a, false);
         api.mate.rotation.set(0, Math.PI, 0);
         if (b) fill(api.mate, b, true);
         else {
-          for (const child of [...api.mate.children]) api.mate.remove(child);
+          for (const child of [...api.mate.children]) {
+            disposePart(child);
+            api.mate.remove(child);
+          }
         }
         const spread = bench.explode * 26;
         api.mate.position.z = 0.5 + spread;
