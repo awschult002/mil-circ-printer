@@ -47,7 +47,13 @@ export interface ScultaSource {
   code: string;
 }
 
-export function scultaSources(opt: BuildOptions): ScultaSource[];
+export interface InsertVariant {
+  cavity_segs: number;
+  pin_segs: number;
+}
+/** Facet counts the build tries for the insert cavities and pins, in order. */
+export const INSERT_VARIANTS: InsertVariant[];
+export function scultaSources(opt: BuildOptions, variant?: InsertVariant): ScultaSource[];
 export function couponSources(opt: {
   size: number;
   clearance: number;

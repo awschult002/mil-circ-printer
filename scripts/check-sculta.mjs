@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir, availableParallelism } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { couponSources, scultaSources, listArrangements } from "../src/lib/connector/geometry.mjs";
+import { INSERT_VARIANTS, couponSources, scultaSources, listArrangements } from "../src/lib/connector/geometry.mjs";
 
 const run = promisify(execFile);
 const SCULTA = join(import.meta.dirname, "../node_modules/sculta-3d/bin/sculta.mjs");
@@ -50,20 +50,22 @@ function jobsFor(size) {
         // Skip a variant that produces the same script as one already queued.
         if (seen.has(src.code)) continue;
         seen.add(src.code);
-        jobs.set(`${size} ${build.style}/${build.gender}/${build.backshell} ${src.id}${tag}`, src.code);
+        // An insert is tried with each facet-count variant, as the app does, until one builds.
+        const codes = src.id === "insert" ? INSERT_VARIANTS.map((v) => scultaSources(opt, v).find((p) => p.id === "insert").code) : [src.code];
+        jobs.set(`${size} ${build.style}/${build.gender}/${build.backshell} ${src.id}${tag}`, codes);
       }
     }
     for (const src of couponSources({ size, clearance: fit.clearance, pn: "check" })) {
       if (seen.has(src.code)) continue;
       seen.add(src.code);
-      jobs.set(`${size} ${src.id}${tag}`, src.code);
+      jobs.set(`${size} ${src.id}${tag}`, [src.code]);
     }
   }
   return [...jobs];
 }
 
-async function check(dir, [name, code]) {
-  const file = join(dir, `${name.replace(/[^a-z0-9]+/gi, "-")}.sculta`);
+async function checkOne(dir, name, code, attempt) {
+  const file = join(dir, `${name.replace(/[^a-z0-9]+/gi, "-")}-${attempt}.sculta`);
   writeFileSync(file, code);
   try {
     const { stdout } = await run(process.execPath, [SCULTA, "eval", "--strict", "--critique", "--json", file], { maxBuffer: 1 << 26 });
@@ -71,11 +73,22 @@ async function check(dir, [name, code]) {
     const parts = Object.values(result.parts);
     const part = parts[parts.length - 1];
     const ok = part.watertight && part.non_manifold_edges === 0 && part.components === 1;
-    return { name, ok, detail: `genus ${part.genus}, ${part.components} body, ${part.size.map((v) => v.toFixed(1)).join(" x ")} mm` };
+    return { name, ok, detail: `genus ${part.genus}, ${part.components} body, ${part.size.map((v) => v.toFixed(1)).join(" x ")} mm${attempt ? ` (insert variant ${attempt}: ${JSON.stringify(INSERT_VARIANTS[attempt])})` : ""}` };
   } catch (err) {
     const out = err.stdout ? JSON.parse(err.stdout).error : String(err);
     return { name, ok: false, detail: out };
   }
+}
+
+/** Tries each script variant in turn and reports the first that builds, else the first failure. */
+async function check(dir, [name, codes]) {
+  let first;
+  for (let i = 0; i < codes.length; i++) {
+    const r = await checkOne(dir, name, codes[i], i);
+    if (r.ok) return r;
+    first ??= r;
+  }
+  return first;
 }
 
 const dir = mkdtempSync(join(tmpdir(), "sculta-check-"));

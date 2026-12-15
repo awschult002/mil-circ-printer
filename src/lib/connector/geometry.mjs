@@ -136,9 +136,10 @@ const BACKSHELL_LABEL = {
  */
 /**
  * @param {BuildOptions} opt
+ * @param {{ cavity_segs: number, pin_segs: number }} [variant] facet counts for the insert
  * @returns {PartPlan[]}
  */
-function connectorParts(opt) {
+function connectorParts(opt, variant) {
   const list = [];
   if (opt.style === "plug") {
     list.push({ id: "shell", label: "Plug shell", file: "shell", script: "plug-shell", params: plugShellParams(/** @type {SizedOptions} */ (/** @type {unknown} */ (opt))) });
@@ -154,7 +155,10 @@ function connectorParts(opt) {
     label: opt.gender === "P" ? "Pin insert" : "Socket insert",
     file: "insert",
     script: "insert",
-    params: insertParams(/** @type {SizedOptions} */ (/** @type {unknown} */ (opt))),
+    params: {
+      ...insertParams(/** @type {SizedOptions} */ (/** @type {unknown} */ (opt))),
+      ...(variant ?? {}),
+    },
   });
   if (opt.backshell !== "none") {
     list.push({
@@ -214,9 +218,30 @@ export function arrangement(id) {
   return /** @type {Record<string, (typeof inserts)[keyof typeof inserts]>} */ (inserts)[id] ?? null;
 }
 
-/** @param {BuildOptions} opt */
-export function scultaSources(opt) {
-  return connectorParts(opt).map((part) => toSource(opt, part));
+/**
+ * Facet counts for the insert cavities and printed pins, in the order the build tries
+ * them. The kernel's cut of many cavities, and its union of many pins, sometimes fail the
+ * manifold check, and which counts fail depends on the arrangement and clearance, so a
+ * rejected variant is followed by the next one. The first is the default in insert.sculta.
+ */
+export const INSERT_VARIANTS = [
+  { cavity_segs: 20, pin_segs: 12 },
+  { cavity_segs: 24, pin_segs: 12 },
+  { cavity_segs: 18, pin_segs: 12 },
+  { cavity_segs: 22, pin_segs: 12 },
+  { cavity_segs: 32, pin_segs: 12 },
+  { cavity_segs: 20, pin_segs: 16 },
+  { cavity_segs: 20, pin_segs: 10 },
+  { cavity_segs: 20, pin_segs: 14 },
+  { cavity_segs: 20, pin_segs: 8 },
+];
+
+/**
+ * @param {BuildOptions} opt
+ * @param {{ cavity_segs: number, pin_segs: number }} [variant] insert facet counts; omit for the default
+ */
+export function scultaSources(opt, variant) {
+  return connectorParts(opt, variant).map((part) => toSource(opt, part));
 }
 
 /** @param {unknown} value */
@@ -381,6 +406,27 @@ function finishSheet(src, raw, opt, spec) {
 }
 
 /**
+ * @param {PartPlan} part
+ * @param {string} name
+ * @param {boolean} draw
+ * @param {AbortSignal} [signal]
+ */
+async function evalWithRetries(part, name, draw, signal) {
+  if (part.id !== "insert") return evalPart(partScript(part.script, part.params), name, draw);
+  let failure;
+  for (const variant of INSERT_VARIANTS) {
+    aborted(signal);
+    try {
+      return await evalPart(partScript(part.script, { ...part.params, ...variant }), name, draw);
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") throw err;
+      failure ??= err;
+    }
+  }
+  throw failure;
+}
+
+/**
  * Runs each part script. With hooks.draw it sends drawing sheets instead of meshes.
  * @param {BuildOptions} opt
  * @param {PartPlan[]} list
@@ -395,8 +441,7 @@ async function buildParts(opt, list, partName, signal, hooks) {
   const parts = [];
   for (const part of list) {
     aborted(signal);
-    const code = partScript(part.script, part.params);
-    const made = await evalPart(code, partName(part), draw);
+    const made = await evalWithRetries(part, partName(part), draw, signal);
     aborted(signal);
     const filename = `${opt.pn}-${part.file}`;
     if (draw) {
