@@ -23,7 +23,7 @@ The dev server listens on port 8080. Use Node 22 or newer (developed on Node 24)
 | `npm run typecheck` | `tsc --noEmit`. |
 | `npm run lint` | ESLint. |
 | `npm test` | Node test runner over `scripts/` and `src/`. |
-| `npm run check:sculta` | Builds every part script with Sculta `--strict --critique` at every shell size, at the default print fit. Fails unless each part is one watertight solid. `check:forma` is an alias. |
+| `npm run check:sculta` | Builds every part script with Sculta `--strict --critique` at every shell size, at the default print fit. Fails unless each part is one watertight solid. |
 | `npm run check:sculta -- --wide` | The same, plus the print-fit extremes (clearance 0, 0.05, 0.4, and cable 3). |
 | `npm run check:mate` | Mates a plug with each receptacle style at every size and measures the volume each pair of parts shares. Fails if any parts interfere. |
 
@@ -74,7 +74,7 @@ Size tables cite their sources at the top of `spec.ts`: MIL-DTL-38999K (Figs. 3 
 - The receptacle keyways are J opened by the print clearance, but never deeper than 0.4 mm under the coupling thread's root. At the larger sizes and clearances that keeps them a little under J; the plug keys still clear them.
 - The coupling nut's shoulder room stays 0.1 mm inside its thread-groove roots, so at large clearances it opens less than the full clearance around the plug shoulder.
 - The elbow outlet bore runs through the outlet collar only. The cable passes between the saddles, which close on the cable diameter.
-- Sculta 0.4.6 sometimes rejects an insert cut or pin union as non-manifold, and which cuts it rejects changes with the facet count. `buildConnector` therefore tries up to nine facet-count variants for the insert (`INSERT_VARIANTS` in `geometry.mjs`) and keeps the first that builds. In a full sweep (every arrangement, both genders, plug and receptacle, clearance 0 to 0.2 and 0.4) all 6776 distinct inserts build; 73 of them (about 1%) need a variant after the first. The downloaded `.sculta` script is the first variant, so a few of those 73 fail if pasted into Sculta unchanged: set `cavity_segs` and `pin_segs` at the top of `insert.sculta` to a variant's values.
+- Sculta 0.4.6 sometimes rejects an insert cut or pin union as non-manifold, and which cuts it rejects changes with the facet count. `buildConnector` therefore tries up to nine facet-count variants for the insert (`INSERT_VARIANTS` in `geometry.mjs`) and keeps the first that builds. In a full sweep (every arrangement, both genders, plug and receptacle, clearance 0 to 0.2 and 0.4) all 6776 distinct inserts build; 73 of them (about 1%) need a variant after the first. The downloaded and copied `.sculta` insert script is written with the variant that built (`resolveSources` / `insertVariantFor` in `geometry.mjs`, asked of the build worker), so it runs unchanged in Sculta; its `cavity_segs` and `pin_segs` lines show which variant that was.
 - `npm run check:mate` checks one mated pair per size, receptacle style and clearance (0, 0.18, 0.4), with the arrangement that has the most contacts and no backshell. At zero clearance the coupling threads are line to line and overlap by up to about 0.2 mm³ (size 25); those fits are reported, not failed.
 
 ## License
